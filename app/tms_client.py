@@ -209,12 +209,16 @@ class TmsClient:
         data = body.get("data") or []
         return data[0] if data else None
 
+    async def get_ndr_page(self, page, per_page=50):
+        """Fetch one page of open NDRs. Returns {data, page, next_page, ...}."""
+        return await self._request("GET", "/v1/ndr", params={"status": "open", "page": page, "per_page": per_page})
+
     async def list_open_ndrs(self, per_page=50):
         """Fetch every page of open NDRs until next_page is null."""
         ndrs = []
         page = 1
         while page is not None:
-            body = await self._request("GET", "/v1/ndr", params={"status": "open", "page": page, "per_page": per_page})
+            body = await self.get_ndr_page(page, per_page)
             ndrs.extend(body["data"])
             page = body.get("next_page")
         return ndrs

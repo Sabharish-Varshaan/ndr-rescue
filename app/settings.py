@@ -1,0 +1,44 @@
+"""Settings read from environment variables (and .env when running locally)."""
+
+import os
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+
+
+def _bool(value):
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    tms_base_url: str
+    tms_api_key: str          # default tenant; may be empty
+    phone_hash_salt: str
+    poll_enabled: bool
+    poll_interval_seconds: float
+    poll_page_delay_seconds: float
+    poll_per_page: int
+
+    def __repr__(self):
+        # Never show secrets if settings get printed.
+        return f"Settings(database_url=..., tms_base_url={self.tms_base_url!r}, poll_enabled={self.poll_enabled})"
+
+
+def load_settings():
+    load_dotenv()
+    salt = os.getenv("PHONE_HASH_SALT", "")
+    if not salt:
+        raise RuntimeError("PHONE_HASH_SALT must be set")
+    return Settings(
+        database_url=os.getenv("DATABASE_URL", "sqlite:///./ndr.db"),
+        tms_base_url=os.getenv("TMS_BASE_URL", "https://d2fx6o52qv8n2b.cloudfront.net"),
+        tms_api_key=os.getenv("TMS_API_KEY", ""),
+        phone_hash_salt=salt,
+        poll_enabled=_bool(os.getenv("POLL_ENABLED", "false")),
+        poll_interval_seconds=float(os.getenv("POLL_INTERVAL_SECONDS", "300")),
+        # 4 s between pages = at most 15 poller calls a minute, leaving 13 of 28 for customer replies.
+        poll_page_delay_seconds=float(os.getenv("POLL_PAGE_DELAY_SECONDS", "4")),
+        poll_per_page=int(os.getenv("POLL_PER_PAGE", "100")),
+    )

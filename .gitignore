@@ -225,4 +225,5 @@ __marimo__/
 data/
 .env
 
-CLAUDE.MD
+# Local database
+*.db

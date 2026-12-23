@@ -1,87 +1,15 @@
 """Tests for app/tms_client.py using an in-memory fake TMS (no network)."""
 
-import json
 import logging
-import re
 
 import httpx
 import pytest
 
 from app import tms_client
 from app.tms_client import RateLimiter, TmsClient, TmsError, TmsUnknownOutcome, validate_pincode
+from tests.fakes import LINE1, PHONE, FakeTms
 
 API_KEY = "test-secret-key-123"
-PHONE = "9876543210"
-LINE1 = "Flat 7, Secret Street"
-
-
-class FakeTms:
-    """Pretends to be the TMS. `script` is a list of actions, one per request:
-    "ok", "500", "timeout", "connect", "429", "429-no-header", or
-    "lose-response" (a POST is saved, then the response is lost).
-    When the script is empty, `default` is used."""
-
-    def __init__(self, script=None, default="ok"):
-        self.script = list(script or [])
-        self.default = default
-        self.requests = []
-        self.saved_writes = {}  # idempotency key -> response body
-        self.shipments = {"AWB1": self._new_shipment("AWB1")}
-        self.ndrs = [{"ndr_id": f"N{i}", "awb": f"AWB{i}", "customer": {"phone": PHONE},
-                      "address": {"line1": LINE1, "pincode": "400013"}} for i in range(1, 6)]
-
-    @staticmethod
-    def _new_shipment(awb):
-        return {"awb": awb, "status": "NDR", "next_attempt": None, "opted_out": False,
-                "payment_mode": "COD", "address": {"line1": LINE1, "city": "Mumbai", "pincode": "400013"},
-                "timeline": []}
-
-    def bookings(self, awb):
-        return [e for e in self.shipments[awb]["timeline"] if e["event"] == "REATTEMPT_SCHEDULED"]
-
-    def handler(self, request):
-        self.requests.append(request)
-        action = self.script.pop(0) if self.script else self.default
-        if action == "timeout":
-            raise httpx.ReadTimeout("timed out", request=request)
-        if action == "connect":
-            raise httpx.ConnectError("refused", request=request)
-        if action == "500":
-            return httpx.Response(500, json={"error": {"code": "INTERNAL", "message": "boom"}})
-        if action == "429":
-            return httpx.Response(429, headers={"Retry-After": "7"})
-        if action == "429-no-header":
-            return httpx.Response(429)
-        response = self.route(request)
-        if action == "lose-response" and request.method == "POST":
-            raise httpx.ReadTimeout("response lost", request=request)
-        return response
-
-    def route(self, request):
-        path = request.url.path
-        if request.method == "GET" and path == "/v1/ndr":
-            awb = request.url.params.get("awb")
-            if awb:
-                return httpx.Response(200, json={"data": [n for n in self.ndrs if n["awb"] == awb]})
-            page, per_page = int(request.url.params["page"]), int(request.url.params["per_page"])
-            data = self.ndrs[(page - 1) * per_page: page * per_page]
-            next_page = page + 1 if page * per_page < len(self.ndrs) else None
-            return httpx.Response(200, json={"data": data, "page": page, "next_page": next_page})
-        if request.method == "GET" and path.startswith("/v1/pincodes/"):
-            return httpx.Response(200, json={"pincode": path.split("/")[-1], "valid": True, "serviceable": True})
-        match = re.fullmatch(r"/v1/shipments/(\w+)(?:/reattempt)?", path)
-        awb = match.group(1)
-        if request.method == "GET":
-            return httpx.Response(200, json=self.shipments[awb])
-        key = request.headers["Idempotency-Key"]
-        if key not in self.saved_writes:  # same key -> do nothing new, return the stored answer
-            data = json.loads(request.content)
-            shipment = self.shipments[awb]
-            shipment["status"] = "REATTEMPT_SCHEDULED"
-            shipment["next_attempt"] = {"date": data["date"], "slot": data["slot"]}
-            shipment["timeline"].append({"event": "REATTEMPT_SCHEDULED"})
-            self.saved_writes[key] = dict(shipment)
-        return httpx.Response(200, json=self.saved_writes[key])
 
 
 @pytest.fixture
@@ -240,6 +168,56 @@ async def test_write_and_read_back_both_fail_gives_unknown_outcome(make_client):
         await make_client(fake).book_reattempt("AWB1", "2026-12-24", "morning", idempotency_key="k1")
     assert info.value.awb == "AWB1"
     assert info.value.idempotency_key == "k1"
+
+
+# Each write: every POST attempt fails with 500 (4 tries), then the read-back GET works.
+# `prepare` puts the shipment in the "saved" state first, so read-back should confirm it.
+READ_BACK_CASES = [
+    ("address",
+     lambda c: c.update_address("AWB1", "New Flat 9", "Near park", "Mumbai", "400013", idempotency_key="k"),
+     lambda s: s.update(address={"line1": "New Flat 9", "city": "Mumbai", "pincode": "400013"})),
+    ("prepaid",
+     lambda c: c.switch_to_prepaid("AWB1", idempotency_key="k"),
+     lambda s: s.update(payment_mode="PREPAID_PENDING")),
+    ("rto",
+     lambda c: c.mark_rto("AWB1", "customer refused", idempotency_key="k"),
+     lambda s: s.update(status="RTO_CONFIRMED")),
+    ("opt_out",
+     lambda c: c.opt_out("AWB1", idempotency_key="k"),
+     lambda s: s.update(opted_out=True)),
+]
+
+
+@pytest.mark.parametrize("name, write, prepare", READ_BACK_CASES, ids=[c[0] for c in READ_BACK_CASES])
+async def test_read_back_confirms_saved_write(make_client, name, write, prepare):
+    fake = FakeTms(script=["500"] * 4)
+    prepare(fake.shipments["AWB1"])
+    shipment = await write(make_client(fake))
+    assert fake.requests[-1].method == "GET"
+    assert shipment["awb"] == "AWB1"
+
+
+@pytest.mark.parametrize("name, write, prepare", READ_BACK_CASES, ids=[c[0] for c in READ_BACK_CASES])
+async def test_read_back_not_saved_raises(make_client, name, write, prepare):
+    fake = FakeTms(script=["500"] * 4)  # shipment left unchanged
+    with pytest.raises(TmsError) as info:
+        await write(make_client(fake))
+    assert info.value.code == "SERVER_ERROR"
+
+
+async def test_each_write_hits_the_right_endpoint(make_client):
+    fake = FakeTms()
+    client = make_client(fake)
+    await client.update_address("AWB1", "New Flat 9", "Near park", "Mumbai", "400013", idempotency_key="a")
+    await client.switch_to_prepaid("AWB1", idempotency_key="b")
+    await client.mark_rto("AWB1", "refused", idempotency_key="c")
+    await client.opt_out("AWB1", idempotency_key="d")
+    assert [r.url.path for r in fake.posts()] == [
+        "/v1/shipments/AWB1/address", "/v1/shipments/AWB1/payment-mode",
+        "/v1/shipments/AWB1/rto", "/v1/shipments/AWB1/opt-out"]
+    shipment = fake.shipments["AWB1"]
+    assert shipment["address"]["line1"] == "New Flat 9"
+    assert (shipment["payment_mode"], shipment["status"], shipment["opted_out"]) == ("PREPAID_PENDING", "RTO_CONFIRMED", True)
 
 
 # ---------- rate limiter ----------

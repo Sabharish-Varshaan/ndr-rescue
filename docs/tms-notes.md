@@ -54,3 +54,12 @@ All returned 200 and the updated shipment.
 
 **Watch out:** the `ADDRESS_UPDATED` timeline `detail` contains the address line in plain text.
 `mask()` masks by key name only, so timeline details can leak personal data. Never log timeline details.
+
+## Re-booking an already scheduled shipment (checked 2026-12-23, `scripts/explore_rebook.py`)
+Booked `morning`, then booked `evening` on the same date with a **new** Idempotency-Key.
+- Both calls returned 200. No error, no conflict.
+- `next_attempt` was **replaced** by the evening slot. There is one active booking, not two.
+- The timeline shows **two** `REATTEMPT_SCHEDULED` events (morning, then evening). So counting
+  timeline events does not count active bookings. Read `next_attempt` for the current booking.
+- So a new key with a different slot is a valid way to change the slot. The danger is a retry with a
+  new key and the *same* body: it adds noise to the timeline and to the courier's history. Always reuse the key.
