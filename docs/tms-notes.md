@@ -41,3 +41,16 @@ Personal fields: `customer.name`, `customer.phone`, `address.line1`. Mask these.
 - What does a repeated Idempotency-Key with a *different* body do?
 - What happens if you re-attempt a shipment that is already `REATTEMPT_SCHEDULED`, with a new key?
 - The exact Sunday error code.
+
+## Write endpoints (checked 2026-12-23 with `scripts/explore_writes.py`, one fresh test NDR each)
+All returned 200 and the updated shipment.
+| Call | Body | Shipment fields that change | Timeline event |
+|---|---|---|---|
+| `POST .../reattempt` | `{date, slot, note}` | `status` → `REATTEMPT_SCHEDULED`, `next_attempt` → `{date, slot}` | `REATTEMPT_SCHEDULED` |
+| `POST .../address` | `{line1, landmark, city, pincode}` | `address` (now includes `landmark`) | `ADDRESS_UPDATED` |
+| `POST .../payment-mode` | `{"mode": "prepaid"}` | `payment_mode` `COD` → `PREPAID_PENDING`, `payment_link` filled | `PAYMENT_LINK_SENT` |
+| `POST .../rto` | `{reason}` | `status` → `RTO_CONFIRMED` | `RTO_CONFIRMED` |
+| `POST .../opt-out` | `{}` | `opted_out` → `true` | `CUSTOMER_OPTED_OUT` |
+
+**Watch out:** the `ADDRESS_UPDATED` timeline `detail` contains the address line in plain text.
+`mask()` masks by key name only, so timeline details can leak personal data. Never log timeline details.

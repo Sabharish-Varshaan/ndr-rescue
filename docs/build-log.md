@@ -11,3 +11,16 @@
 - **Bug:** test NDRs were created with `customer_unavailable`, a code that does not exist (real codes are UPPERCASE).
   The API accepted it anyway. **Fix:** use `CUSTOMER_NOT_REACHABLE`.
 - **Note:** we could not see the Sunday error, because on a Wednesday the next Sunday is outside the 3-day window (got `BAD_DATE` range error instead).
+
+## 2026-12-23: scripts/explore_writes.py
+- **Bug:** a one-off script in the scratchpad got 401 UNAUTHORIZED. `load_dotenv()` searches for `.env`
+  starting from the script's folder, not the current folder. **Fix:** `load_dotenv(".env")`.
+- **Bug (mine):** a broken `head -0` command re-started the explore script, which may have created
+  one extra sandbox test NDR. Harmless, but note: save output to a file instead of re-running.
+- **Finding:** timeline `detail` for `ADDRESS_UPDATED` holds the raw address, so it must never be logged.
+
+## 2026-12-23: app/tms_client.py + tests
+- **Bug:** pytest-asyncio warned that `asyncio_default_fixture_loop_scope` was unset.
+  **Fix:** set it to `function` in `pytest.ini`.
+- **Design note:** the fake TMS first parsed the POST body by building a second `httpx.Request`,
+  which was confusing. **Fix:** `json.loads(request.content)`.
