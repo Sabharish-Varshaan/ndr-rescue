@@ -62,3 +62,15 @@
   phrasings have the same author, so that score is generous. A second batch of 64 harder messages scored 58/64 (91%)
   before fixes. That is the better guess for new customers. We also checked that the eval can fail: with wrong gold
   answers, 0 of 300 pass.
+
+## 2026-12-25: 15 tough conversations (tests written first)
+- **First score: 8 of 15.** Failed: clock times, "day after" alone, Tamil in English letters, "I'll take it",
+  changing a booked slot, "already received", "who are you".
+- **Clock times:** "5 baje" and "5 pm" are now turned into a slot. Without am/pm we assume daytime. "Before 5" still asks.
+- **Bug:** "4-6 pm" was read as the date 4 June. **Fix:** a day/month pair may not be followed by am, pm or baje.
+- **Tamil in English letters:** spelling varies, so we use word patterns, not exact words. We reply in Tamil script.
+- **"My son ordered it, I'll take it":** accepting the parcel is now a delivery request. "I won't take it" is a return.
+- **"Nahi ruko, subah" after a booking:** the booked day was forgotten. Now it is read back from the last saved write.
+- **New intents:** "already received" flags the desk and writes nothing. "Who are you / scam?" gets a polite explanation.
+- **Second probe:** 38 more unseen messages scored 33/38 (87%) before fixes. Four fixed. Left as is: "What happens if I
+  return it?" gets our "should we return it?" question, which writes nothing without a yes.

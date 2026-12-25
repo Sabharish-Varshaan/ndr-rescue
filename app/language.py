@@ -21,6 +21,12 @@ lungi galat sahi theek thik ghar pata paas ke ka ki ko se pe toh aur ab abhi wap
 pagal bekaar tum aap log mat band nakad paisa paise thoda batao accha jeeta bilkul pakka zaroor tarikh baje
 makan gali chalega chahta chahte chahti raha rahi rahe hua gaya doon sakta sakte dimaag ghatiya chor yaar matlab phir pehle raat
 """.split())
+# Tamil in English letters ("naalaikku kaalaila vaanga"). People spell it in many ways, so these are patterns.
+ROMAN_TAMIL = re.compile(
+    r"na+la[iy]\w*|maru ?na+l\w*|inn(?:ai|i)k+[ui]|indru|ka+lai(?:la|yil\w*)?|kaalela|ma+lai(?:la|yil\w*)|maalai|"
+    r"sa+ya(?:nga+l|ndh?i|nth?i)\w*|ma(?:dh|th|t)i?ya+n?a?m\w*|va+nga|varu\w+nga|kondu|anupp\w*|ven[ud]\w*m|venda+m?|illai?|"
+    r"a+ma+m?|sari|seri|pann\w*|mugavari|arugil|pakka(?:m|thula|thil)|enakku|ennakku|naa?n|neengal?|yaa?ru?|"
+    r"vandh?[au]\w*|vanth\w*|thirupp?i|mudiy\w*|epp(?:o|adi)\w*")
 ENGLISH_WORDS = set("""
 the i i'm i'll it is are was am my me you your we this that that's a an of to for in at not don't can can't will
 want please come send deliver tomorrow today day after morning afternoon evening correct wrong right never
@@ -74,6 +80,9 @@ def detect_language(text, current=None):
     words = tokens(text)
     hinglish = sum(word in HINGLISH_WORDS for word in words)
     english = sum(word in ENGLISH_WORDS for word in words)
+    tamil = sum(ROMAN_TAMIL.fullmatch(word) is not None for word in words)
+    if tamil and tamil >= max(hinglish, english):
+        return "ta"  # we have no Roman Tamil templates, so Tamil script is the closest
     if hinglish and hinglish >= english:
         return "hinglish"
     if english:

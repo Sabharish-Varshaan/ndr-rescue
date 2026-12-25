@@ -181,6 +181,14 @@ class ChatAgent:
             turn.set_draft(None, {})
             conversation.state, conversation.outcome = "closed", "close_politely"
             turn.say("close_politely")
+        elif intent == "received":  # the TMS says "not delivered", so a person must look
+            turn.set_draft(None, {})
+            conversation.state, conversation.outcome = "closed", "received"
+            turn.flag_desk("customer says already received")
+            turn.say("received")
+        elif intent == "who":
+            turn.say("who_we_are", brand=turn.shipment.brand or "")
+            self._ask_again(turn)
         elif intent == "off_topic":
             turn.say("off_topic")
             self._ask_again(turn)
@@ -276,7 +284,7 @@ class ChatAgent:
 
     def _slot(self, turn, wanted):
         """Merge the day and slot from this message into the draft, then ask or confirm."""
-        details = dict(turn.draft.details) if turn.draft.action == "reattempt" else {}
+        details = dict(turn.draft.details) if turn.draft.action == "reattempt" else self._booked_slot(turn)
         if len(wanted.days) == 1:
             details["date"] = wanted.days[0].isoformat()
         elif wanted.days or wanted.day_refused:  # two days, or only "not tomorrow"
@@ -286,6 +294,13 @@ class ChatAgent:
         elif wanted.slots or wanted.slot_refused or wanted.vague_time:
             details.pop("slot", None)
         self._check_slot_and_confirm(turn, details)
+
+    def _booked_slot(self, turn):
+        """The slot we just booked, so "no wait, morning" keeps the booked day. Empty if there is none."""
+        if turn.conversation.state != "done" or turn.conversation.outcome != "reattempt":
+            return {}
+        booked = repository.latest_write(turn.session, turn.conversation.tenant_id, turn.conversation.awb, "reattempt")
+        return {"date": booked.body["date"], "slot": booked.body["slot"]}
 
     def _check_slot_and_confirm(self, turn, details):
         turn.conversation.state = "open"

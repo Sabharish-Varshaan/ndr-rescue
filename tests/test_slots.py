@@ -16,7 +16,7 @@ def at(day, hour=10):
 
 @pytest.mark.parametrize("text, expected", [
     ("Please come tomorrow", "en"), ("kal aa jao bhaiya", "hinglish"), ("कल आ जाइए", "hi"), ("நாளை வாருங்கள்", "ta"),
-    ("Paytm chalega?", "hinglish"), ("OK", "hi"), ("STOP", "hi"), ("400021", "hi"), ("Sorry, 411021 hai", "hinglish"),
+    ("Paytm chalega?", "hinglish"), ("naalaikku vaanga", "ta"), ("order cancel pannunga", "ta"), ("OK", "hi"), ("STOP", "hi"), ("400021", "hi"), ("Sorry, 411021 hai", "hinglish"),
 ])
 def test_detect_language_keeps_current_when_no_clue(text, expected):
     assert detect_language(text, "hi") == expected
@@ -47,7 +47,15 @@ def test_guess_language():
     ("30 तारीख दोपहर", [30], ["afternoon"]), ("30 தேதி மதியம்", [30], ["afternoon"]),
     ("बुधवार शाम", [30], ["evening"]), ("வியாழக்கிழமை காலை", [31], ["morning"]), ("budhwar subah", [30], ["morning"]),
     ("tomorrow or Wednesday", [29, 30], []), ("today evening", [28], ["evening"]), ("this evening", [28], ["evening"]),
-    ("tomorrow 5 pm", [29], []), ("the day after tomorrow morning", [30], ["morning"]),
+    # clock times
+    ("tomorrow 5 pm", [29], ["evening"]), ("kal 10 baje", [29], ["morning"]), ("कल 2 बजे के बाद", [29], ["afternoon"]),
+    ("tomorrow after 6", [29], ["evening"]), ("kal shaam 8 baje", [29], ["evening"]), ("kal raat 8 baje", [29], []),
+    ("tomorrow before 5 pm", [29], []), ("kal subah nahi, 5 baje", [29], ["evening"]), ("tomorrow 4-6 pm", [29], ["evening"]),
+    ("after 2 days", [30], []), ("நாளை 5 மணிக்கு", [29], ["evening"]), ("tomorrow 11 pm", [29], []),
+    ("the day after, evening", [30], ["evening"]), ("Wednesday before lunch", [30], ["morning"]),
+    # Tamil in English letters
+    ("nalaiku maalaila", [29], ["evening"]), ("naalai marunaal madhiyam", [30], ["afternoon"]),
+    ("naalaikku vendaam, budhan kizhamai kaalai", [30], ["morning"]), ("the day after tomorrow morning", [30], ["morning"]),
 ])
 def test_read_slot(text, days, slots):
     request = read_slot(text, MONDAY)

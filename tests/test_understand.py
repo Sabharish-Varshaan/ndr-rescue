@@ -30,6 +30,17 @@ MONDAY = date(2026, 12, 28)
     ("I'm free tomorrow evening", "slot"), ("Discount Store ke paas, House 14, 400021", "address"),
     ("I will return on Wednesday, deliver then", "slot"), ("main parso wapas aaunga, tab bhejna", "slot"),
     ("What is the cricket score today?", "off_topic"), ("आज मैच कौन जीता?", "off_topic"),
+    # someone else ordered it, but they accept it
+    ("My brother ordered it, we will accept it", "slot"), ("bete ne order kiya tha, main le lunga", "slot"), ("I won't take it", "rto"),
+    ("nahi lunga", "rto"), ("Discount do toh le lunga", "discount"),
+    # already received
+    ("parcel deliver ho gaya", "received"), ("I haven't received it yet", "slot"), ("I received your message, come tomorrow", "slot"),
+    ("I got it yesterday", "received"), ("parcel nahi mila", "slot"), ("पार्सल अभी नहीं मिला", "slot"), ("பார்சல் வரவில்லை", "slot"),
+    ("got my parcel yesterday", "received"), ("message mil gaya, kal aana", "slot"),
+    # who are you
+    ("is this fraud?", "who"), ("Is this message genuine?", "who"), ("fraud company", "abuse"), ("Who are you? I never ordered this", "rto"), ("Aaj match kaun jeeta?", "off_topic"),
+    # Tamil in English letters
+    ("enakku vendaam, thiruppi anuppunga", "rto"), ("cancel panna vendaam, naalaikku vaanga", "slot"), ("message anuppadheenga", "opt_out"),
     # found by a second batch of new messages
     ("ye maine nahi mangwaya", "rto"), ("कुछ कम करो दाम", "discount"), ("மெசேஜ் பண்ணாதீங்க", "opt_out"),
     ("Stop, wait. Deliver on Wednesday", "slot"), ("STOP. Leave me alone", "opt_out"), ("Please return my call tomorrow", "slot"),

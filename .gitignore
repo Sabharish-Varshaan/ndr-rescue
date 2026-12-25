@@ -227,3 +227,6 @@ data/
 
 # Local database
 *.db
+
+# macOS
+.DS_Store

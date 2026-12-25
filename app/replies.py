@@ -141,6 +141,16 @@ _TEMPLATES = {
         "Maaf kijiye, main sirf is delivery mein madad kar sakta hoon.",
         "माफ़ कीजिए, मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ।",
         "மன்னிக்கவும், இந்த டெலிவரிக்கு மட்டுமே என்னால் உதவ முடியும்."),
+    "who_we_are": (
+        "This is the automated delivery assistant of Dellivery, the courier for your {brand} parcel. We only help with this delivery, and we never ask for your OTP, card number or password here.",
+        "Main Dellivery ka automated delivery assistant hoon, jo aapka {brand} parcel deliver kar rahi hai. Hum sirf is delivery mein madad karte hain, aur yahan kabhi OTP, card number ya password nahi maangte.",
+        "मैं Dellivery का ऑटोमेटेड डिलीवरी असिस्टेंट हूँ, जो आपका {brand} पार्सल डिलीवर कर रही है। हम सिर्फ़ इस डिलीवरी में मदद करते हैं, और यहाँ कभी OTP, कार्ड नंबर या पासवर्ड नहीं माँगते।",
+        "இது உங்கள் {brand} பார்சலை டெலிவரி செய்யும் Dellivery நிறுவனத்தின் தானியங்கி உதவியாளர். இந்த டெலிவரிக்கு மட்டுமே உதவுகிறோம். OTP, கார்டு எண் அல்லது பாஸ்வேர்டை இங்கே ஒருபோதும் கேட்க மாட்டோம்."),
+    "received": (
+        "Thank you for telling us. Our records still show this parcel as not delivered, so I have asked our team to check. Nothing has been changed.",
+        "Batane ke liye dhanyavaad. Hamare record mein yeh parcel abhi deliver nahi hua hai, isliye maine hamari team ko check karne ko kaha hai. Kuch badla nahi gaya hai.",
+        "बताने के लिए धन्यवाद। हमारे रिकॉर्ड में यह पार्सल अभी डिलीवर नहीं हुआ है, इसलिए मैंने हमारी टीम को जाँचने को कहा है। कुछ बदला नहीं गया है।",
+        "தெரிவித்ததற்கு நன்றி. எங்கள் பதிவில் இந்த பார்சல் இன்னும் டெலிவரி ஆகவில்லை, எனவே சரிபார்க்க எங்கள் குழுவிடம் சொல்லியுள்ளேன். எதுவும் மாற்றப்படவில்லை."),
     "clarify": (
         "Sorry, I did not understand that.",
         "Maaf kijiye, main samajh nahi paya.",

@@ -17,20 +17,20 @@ SLOT_ENDS = {"morning": 12, "afternoon": 16, "evening": 20}
 
 # Longest phrases first: "day after tomorrow" contains "tomorrow".
 RELATIVE_DAYS = (
-    (2, ("day after tomorrow", "day after tmrw", "day after tmr", "the day after(?! t)", "parson?", "parso+n?", "परसों", "परसो",
-         "நாளை ?மறுநாள்", "நாளை மறுநாள்", "நாளன்னைக்கு", "மறுநாள்")),
-    (1, ("tomorrow", "tomorow", "tommorow", "tommorrow", "tmrw", "tmr", "tmw", "2moro", "kal", "कल", "நாளை", "நாளைக்கு")),
-    (0, ("today", "tonight", "aaj", "आज", "இன்று", "இன்றைக்கு", "இன்னைக்கு", "இன்னிக்கு",
+    (2, ("day after tomorrow", "day after tmrw", "day after tmr", "(?:the )?day after(?! (?:t|my))", "parson?", "parso+n?", "परसों", "परसो",
+         "நாளை ?மறுநாள்", "நாளை மறுநாள்", "நாளன்னைக்கு", "மறுநாள்", r"na+la[iy]\w* ?maru ?na+l\w*", r"maru ?na+l\w*")),
+    (1, ("tomorrow", "tomorow", "tommorow", "tommorrow", "tmrw", "tmr", "tmw", "2moro", "kal", "कल", "நாளை", "நாளைக்கு", r"na+la[iy]\w*")),
+    (0, ("today", "tonight", "aaj", "आज", "இன்று", "இன்றைக்கு", "இன்னைக்கு", "இன்னிக்கு", r"inn(?:ai|i)k+[ui]", "indru",
          "this(?= (?:morning|afternoon|evening))")),
 )
 WEEKDAYS = (
-    (0, ("monday", "mon", "som[vw]aa?r", "सोमवार", "मंडे", "திங்கள்", "திங்கட்")),
-    (1, ("tuesday", "tues?", "mangal[vw]aa?r", "मंगलवार", "செவ்வாய்")),
-    (2, ("wednesday", "wed", "budh[vw]aa?r", "बुधवार", "புதன்")),
-    (3, ("thursday", "thurs?", "guru[vw]aa?r", "veer[vw]aa?r", "गुरुवार", "गुरूवार", "वीरवार", "बृहस्पतिवार", "வியாழ")),
-    (4, ("friday", "fri", "shukr[vw]aa?r", "shukra[vw]aa?r", "शुक्रवार", "வெள்ளி")),
-    (5, ("saturday", "sat", "shani[vw]aa?r", "शनिवार", "சனி")),
-    (6, ("sunday", "sun", "ra[vw]i[vw]aa?r", "it[vw]aa?r", "रविवार", "इतवार", "संडे", "ஞாயி")),
+    (0, ("monday", "mon", "som[vw]aa?r", "सोमवार", "मंडे", "திங்கள்", "திங்கட்", r"thingal\w*")),
+    (1, ("tuesday", "tues?", "mangal[vw]aa?r", "मंगलवार", "செவ்வாய்", r"sevva+i\w*")),
+    (2, ("wednesday", "wed", "budh[vw]aa?r", "बुधवार", "புதன்", r"budhan\w*")),
+    (3, ("thursday", "thurs?", "guru[vw]aa?r", "veer[vw]aa?r", "गुरुवार", "गुरूवार", "वीरवार", "बृहस्पतिवार", "வியாழ", r"v[iy]+a+zha\w*")),
+    (4, ("friday", "fri", "shukr[vw]aa?r", "shukra[vw]aa?r", "शुक्रवार", "வெள்ளி", r"velli\w*")),
+    (5, ("saturday", "sat", "shani[vw]aa?r", "शनिवार", "சனி", r"sani(?:k+izhamai)?")),
+    (6, ("sunday", "sun", "ra[vw]i[vw]aa?r", "it[vw]aa?r", "रविवार", "इतवार", "संडे", "ஞாயி", r"(?:ny|gn)a+yi\w*")),
 )
 MONTHS = (
     ("jan(?:uary)?", "जनवरी", "ஜனவரி"), ("feb(?:ruary)?", "फरवरी", "பிப்ரவரி"), ("mar(?:ch)?", "मार्च", "மார்ச்"),
@@ -39,14 +39,20 @@ MONTHS = (
     ("oct(?:ober)?", "अक्टूबर", "அக்டோபர்"), ("nov(?:ember)?", "नवंबर", "நவம்பர்"), ("dec(?:ember)?", "दिसंबर", "டிசம்பர்"),
 )
 SLOT_WORDS = (
-    ("morning", ("morning", "forenoon", "subah", "subha", "savere", "सुबह", "सवेरे", "காலை")),
-    ("afternoon", ("afternoon", "noon", "dopahar", "dopaher", "dopehar", "dupahar", "दोपहर", "மதிய", "பிற்பகல்")),
-    ("evening", ("evening", "eve", "shaam", "sham", "शाम", "மாலை", "சாயங்கால", "சாயந்திர")),
+    ("morning", ("morning", "forenoon", "subah", "subha", "savere", "सुबह", "सवेरे", "காலை", r"ka+lai(?:la|yil\w*)?", "kaalela", "before lunch")),
+    ("afternoon", ("afternoon", "noon", "dopahar", "dopaher", "dopehar", "dupahar", "दोपहर", "மதிய", "பிற்பகல்", r"ma(?:dh|th|t)i?ya+n?a?m\w*", "after lunch", "lunch ke baad", "lunch time", "लंच के बाद")),
+    ("evening", ("evening", "eve", "shaam", "sham", "शाम", "மாலை", "சாயங்கால", "சாயந்திர", r"maalai\w*", r"malai(?:la|yil\w*)", r"sa+ya(?:nga+l|ndh?i|nth?i)\w*", "after (?:work|office)", "office ke baad")),
 )
 GREETINGS = re.compile(r"good (morning|afternoon|evening)|(காலை|மதிய|மாலை) வணக்கம்")
+# A clock time: "5 pm", "5 baje ke baad", "after 5".
+CLOCK = re.compile(r"(?<![\d:])(?P<h>\d{1,2})(?::\d\d)? ?(?P<unit>am|pm|baje|o'clock|बजे|மணி\w*|mani\w*)(?![a-z])"
+                   r"|(?<![a-z])(?:after|around) (?P<h2>\d{1,2})(?= ?(?:$|please|today|tomorrow|kal|on ))")
+BEFORE_TIME = re.compile(r"(?:before|by|till|until) $|^ ?(?:se pehle|tak|से पहले|तक|க்குள்)")
 # A time that is not one of the three slots, so we must ask.
 VAGUE_TIME = (r"\d{1,2}(?::\d\d)? ?(?:am|pm|baje|o'clock)", r"\d{1,2} ?बजे", r"\d{1,2} ?மணி", "night", "tonight", "raat",
               "रात", "இரவு", "later", "any ?time", "kabhi bhi", "baad mein", "बाद में", "कभी भी", "பிறகு", "எப்போது வேண்டுமானாலும்")
+
+SAID_IN_WORDS = tuple(word for _, words in SLOT_WORDS for word in words) + ("night", "raat", "रात", "இரவு")
 
 CLAUSE_SPLIT = re.compile(r"[,.!?;।\n]+|(?<![a-z])(?:but|lekin|magar)(?![a-z])|लेकिन|मगर|ஆனால்")
 # In these clauses a day is not a request: "kal ghar pe nahi tha", "I'm busy tomorrow".
@@ -59,7 +65,7 @@ NEGATIVE_BEFORE = re.compile(
 _VERB = r"(?!bhej|aana|aao|send|come|deliver|भेज|आइए|आना|வா|அனுப்பு)"
 NEGATIVE_AFTER = re.compile(
     rf"^ ?(?:{_VERB}[^ ]+ ){{0,4}}(?:(?:nahin?|mat|not|won't|can't|cannot|isn't|doesn't|no good)(?![a-z])(?! to(?:h)?(?![a-z]))"
-    r"|नहीं(?! तो)|मत(?= |$)|வேண்டாம்|இல்லை|முடியாது|மாட்டேன்)")
+    r"|नहीं(?! तो)|मत(?= |$)|வேண்டாம்|இல்லை|முடியாது|மாட்டேன்|(?:venda+m?|illai?|mudiyad\w*|matt[ae]\w*)(?![a-z]))")
 
 
 @dataclass
@@ -108,7 +114,7 @@ def _find_dates(clause, today):
     patterns = (
         rf"(?<!\d)(?P<d>\d{{1,2}})(?:st|nd|rd|th)? ?(?:of )?(?P<m>{month_names})(?![a-z])",
         rf"(?<![a-z])(?P<m>{month_names}) (?P<d>\d{{1,2}})(?:st|nd|rd|th)?(?!\d)",
-        r"(?<![\d/-])(?P<d>\d{1,2})[/-](?P<n>\d{1,2})(?:[/-]\d{2,4})?(?![\d/-])",
+        r"(?<![\d/-])(?P<d>\d{1,2})[/-](?P<n>\d{1,2})(?:[/-]\d{2,4})?(?![\d/-])(?! ?(?:am|pm|baje|बजे))",
         r"(?<!\d)(?P<d>\d{1,2})(?:st|nd|rd|th)(?![a-z])",
         r"(?<!\d)(?P<d>\d{1,2}) ?(?:tarikh|tareekh|taarikh|तारीख|(?:ஆம் ?)?தேதி)",
     )
@@ -144,15 +150,38 @@ def _find_days(clause, today):
     return sorted(found)
 
 
+def _clock_slot(hour, unit):
+    """The slot that holds a clock time, or None. Without am/pm we assume daytime: 8-11 morning, 12-7 later."""
+    if unit == "am":
+        hour %= 12
+    elif unit == "pm" or 1 <= hour <= 7:
+        hour = hour % 12 + 12
+    if hour < 6:
+        return None  # nobody delivers at 3 am, so ask
+    return next((slot for slot, end in SLOT_ENDS.items() if hour < end), None)
+
+
 def _find_slots(clause):
-    return sorted((match.start(), match.end(), slot)
-                  for slot, words in SLOT_WORDS for match in word_pattern(words).finditer(clause))
+    """Slots named in one clause, by word ("shaam") or by clock ("5 baje ke baad")."""
+    found = [(match.start(), match.end(), slot)
+             for slot, words in SLOT_WORDS for match in word_pattern(words).finditer(clause)]
+    for match in CLOCK.finditer(clause):
+        # In "shaam 8 baje" or "raat 8 baje" the word already says which half of the day it is.
+        near = clause[max(0, match.start() - 15):match.end() + 15]
+        if has_word(near, SAID_IN_WORDS) and not has_word(near, ("nahin?", "not", "नहीं", "வேண்டாம்")):
+            continue
+        if BEFORE_TIME.search(clause[:match.start()]) or BEFORE_TIME.search(clause[match.end():]):
+            continue  # "before 5" could be morning or afternoon, so ask
+        slot = _clock_slot(int(match["h"] or match["h2"]), match["unit"])
+        if slot:
+            found.append((match.start(), match.end(), slot))
+    return sorted(found)
 
 
 def read_slot(text, today):
     """Read the wanted day(s) and slot(s), leaving out refused ones ("kal nahi, parso shaam")."""
     text = GREETINGS.sub(" ", normalize(text))
-    request = SlotRequest(vague_time=has_word(text, VAGUE_TIME))
+    request = SlotRequest()
     maybe_days = []  # days whose slot was refused: "kal subah nahi"
 
     for clause in CLAUSE_SPLIT.split(text):
@@ -176,6 +205,7 @@ def read_slot(text, today):
             elif value not in request.slots:
                 request.slots.append(value)
 
+    request.vague_time = not request.slots and has_word(text, VAGUE_TIME)
     if len(request.days) > 1:  # "kal shaam nahi, parso subah": drop the day whose slot was refused
         request.days = [day for day in request.days if day not in maybe_days] or request.days
     return request
