@@ -176,6 +176,11 @@ _TEMPLATES = {
         "Aapki pichhli request save ho chuki hai. Delivery ka din chunna ya badalna ho to din aur time bata dein.",
         "आपका पिछला अनुरोध सेव हो चुका है। डिलीवरी का दिन चुनना या बदलना हो तो दिन और समय बता दें।",
         "உங்கள் முந்தைய கோரிக்கை ஏற்கனவே சேமிக்கப்பட்டது. டெலிவரி நாளைத் தேர்வு செய்ய அல்லது மாற்ற, நாளையும் நேரத்தையும் சொல்லுங்கள்."),
+    "reminder": (
+        "Hi! A small reminder about your {brand} parcel: we are still waiting for your reply. Please answer here so we can help. Reply STOP to stop messages.",
+        "Namaste! Aapke {brand} parcel ke baare mein yaad dila rahe hain: hum aapke jawab ka intezaar kar rahe hain. Kripya yahan reply karein. Messages band karne ke liye STOP likhein.",
+        "नमस्ते! आपके {brand} पार्सल के बारे में याद दिला रहे हैं: हम आपके जवाब का इंतज़ार कर रहे हैं। कृपया यहाँ जवाब दें। मैसेज बंद करने के लिए STOP लिखें।",
+        "வணக்கம்! உங்கள் {brand} பார்சல் பற்றிய நினைவூட்டல்: உங்கள் பதிலுக்காக காத்திருக்கிறோம். தயவுசெய்து இங்கே பதில் அனுப்புங்கள். மெசேஜ்களை நிறுத்த STOP என அனுப்புங்கள்."),
     "to_desk": (
         "Sorry, I am not able to sort this out here. I have asked our team to look at your delivery.",
         "Maaf kijiye, main yahan ise theek nahi kar pa raha. Maine hamari team ko aapki delivery dekhne ko kaha hai.",

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app import repository
-from app.models import ChatDraft
+from app.models import Conversation
 from app.tms_client import TmsError
 
 
@@ -45,7 +45,8 @@ async def start_conversation(body: StartRequest, request: Request):
         raise HTTPException(404, "No NDR for this awb")
     with state.session_factory() as session:
         repository.save_ndr(session, tenant.id, ndr)
-    conversation_id, texts = await state.agent.start_conversation(tenant.id, body.awb, stop_per_shipment=True)
+    conversation_id, texts = await state.agent.start_conversation(tenant.id, body.awb, stop_per_shipment=True,
+                                                                    source="eval")
     return {"conversation_id": str(conversation_id), "messages": _as_messages(texts)}
 
 
@@ -53,7 +54,8 @@ async def start_conversation(body: StartRequest, request: Request):
 async def send_message(conversation_id: int, body: MessageRequest, request: Request):
     """Handle one customer message. Answers only after any TMS write has finished."""
     with request.app.state.session_factory() as session:
-        draft = session.get(ChatDraft, conversation_id)
-    if draft is None or not draft.stop_per_shipment:  # these endpoints may only touch eval chats
+        exists = session.get(Conversation, conversation_id) is not None
+        source = repository.chat_source(session, conversation_id)
+    if not exists or source != "eval":  # these endpoints have no login, so they may only touch eval chats
         raise HTTPException(404, "No such conversation")
     return {"messages": _as_messages(await request.app.state.agent.handle_message(conversation_id, body.text))}

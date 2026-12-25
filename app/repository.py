@@ -2,11 +2,13 @@
 
 import hashlib
 import re
+import secrets
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
-from app.models import ChatDraft, Conversation, Event, Message, OptOut, Shipment, TmsTenant, TmsWrite
+from app.models import ChatDraft, ChatInfo, Conversation, Event, Message, OptOut, Shipment, TmsTenant, TmsWrite
 
 
 # ---------- tenants ----------
@@ -59,7 +61,11 @@ def save_ndr(session, tenant_id, ndr):
         pincode=address.get("pincode"),
     ))
     add_event(session, tenant_id, ndr["awb"], "NDR_RECEIVED", ndr.get("reason_code"))
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:  # the poller and a demo saved the same NDR at the same moment
+        session.rollback()
+        return False
     return True
 
 
@@ -69,15 +75,27 @@ def get_shipment(session, tenant_id, awb):
 
 # ---------- conversations ----------
 
-def create_conversation(session, tenant_id, awb, language, stop_per_shipment=False):
-    """Create a conversation and its empty draft."""
+def create_conversation(session, tenant_id, awb, language, stop_per_shipment=False, source="pilot"):
+    """Create a conversation, its empty draft and its secret chat link."""
     conversation = Conversation(tenant_id=tenant_id, awb=awb, language=language, state="open")
     session.add(conversation)
     session.flush()  # gives the conversation its id
     draft = ChatDraft(conversation_id=conversation.id, details={}, misses=0, needs_desk=False,
                       stop_per_shipment=stop_per_shipment)
     session.add(draft)
+    session.add(ChatInfo(conversation_id=conversation.id, token=secrets.token_urlsafe(16), source=source))
     return conversation, draft
+
+
+def chat_source(session, conversation_id):
+    """pilot, demo or eval. Chats from before the chat_info table have no row, and they were all evals."""
+    info = session.get(ChatInfo, conversation_id)
+    return info.source if info else "eval"
+
+
+def find_chat_id(session, token):
+    """The conversation behind a chat link, or None."""
+    return session.scalar(select(ChatInfo.conversation_id).where(ChatInfo.token == token))
 
 
 def add_message(session, conversation, sender, text, event_detail):
@@ -116,6 +134,15 @@ def shipment_opted_out(session, tenant_id, awb):
                                                  Event.event == "OPTED_OUT").limit(1)) is not None
 
 
+def is_blocked(session, shipment, stop_per_shipment, salt):
+    """True if nobody may message this customer. Every send checks this: bot, human and reminder."""
+    if shipment_opted_out(session, shipment.tenant_id, shipment.awb):
+        return True
+    if stop_per_shipment or not shipment.customer_phone:
+        return False
+    return is_opted_out(session, shipment.tenant_id, shipment.customer_phone, salt)
+
+
 # ---------- TMS writes ----------
 
 def latest_write(session, tenant_id, awb, action):
@@ -126,6 +153,14 @@ def latest_write(session, tenant_id, awb, action):
         .order_by(TmsWrite.id.desc())
         .limit(1)
     )
+
+
+def open_writes(session, tenant_id, awb):
+    """Writes with no known result: "unknown", or "pending" because the server stopped halfway."""
+    return list(session.scalars(
+        select(TmsWrite)
+        .where(TmsWrite.tenant_id == tenant_id, TmsWrite.awb == awb, TmsWrite.status.in_(("pending", "unknown")))
+        .order_by(TmsWrite.id)))
 
 
 def create_write(session, tenant_id, awb, action, body):

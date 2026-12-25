@@ -24,6 +24,12 @@ class Settings:
     llm_api_key: str = ""     # empty = no AI fallback
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
+    console_user: str = ""      # the console stays closed until all three of these are set
+    console_password: str = ""
+    session_secret: str = ""    # signs the login cookie
+    demo_limit_per_hour: int = 20
+    outreach_limit: int = 50    # how many old backlog NDRs we open chats for, in total
+    reminder_after_minutes: float = 120
 
     def __repr__(self):
         # Never show secrets if settings get printed.
@@ -49,4 +55,10 @@ def load_settings():
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         llm_base_url=os.getenv("LLM_BASE_URL") or Settings.llm_base_url,
         llm_model=os.getenv("LLM_MODEL") or Settings.llm_model,
+        console_user=os.getenv("CONSOLE_USER", ""),
+        console_password=os.getenv("CONSOLE_PASSWORD", ""),
+        session_secret=os.getenv("SESSION_SECRET", ""),
+        demo_limit_per_hour=int(os.getenv("DEMO_LIMIT_PER_HOUR", "20")),
+        outreach_limit=int(os.getenv("OUTREACH_LIMIT", "50")),
+        reminder_after_minutes=float(os.getenv("REMINDER_AFTER_MINUTES", "120")),
     )

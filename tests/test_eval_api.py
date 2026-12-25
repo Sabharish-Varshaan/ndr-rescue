@@ -1,38 +1,7 @@
 """The two eval endpoints, on the real FastAPI app with a fake TMS."""
 
-import pytest
-from fastapi.testclient import TestClient
-
-from app.agent import ChatAgent
-from app.main import app
-from app.settings import Settings
-from app.tenants import TenantClients
+from app.models import ChatInfo
 from tests.fakes import FakeTms
-from tests.helpers import fake_client_kwargs
-
-
-@pytest.fixture
-def open_app(db_url):
-    """Returns a function that starts the app with eval on or off."""
-    opened = []
-
-    def _open(enabled=True, fake=None):
-        app.state.settings = Settings(database_url=db_url, tms_base_url="https://tms.test", tms_api_key="",
-                                      phone_hash_salt="salt", poll_enabled=False, poll_interval_seconds=300,
-                                      poll_page_delay_seconds=4, poll_per_page=100, eval_enabled=enabled)
-        client = TestClient(app)
-        client.__enter__()
-        opened.append(client)
-        clients = TenantClients("https://tms.test", **fake_client_kwargs(fake or FakeTms()))
-        app.state.clients = clients
-        app.state.agent = ChatAgent(app.state.session_factory, clients, "salt")
-        return client
-
-    yield _open
-    for client in opened:
-        client.__exit__(None, None, None)
-    del app.state.settings
-
 
 START = {"awb": "AWB1", "tms_api_key": "key"}
 
@@ -67,3 +36,19 @@ def test_unknown_awb_and_conversation(open_app):
 
 def test_tms_down(open_app):
     assert open_app(fake=FakeTms(default="500")).post("/api/eval/conversations", json=START).status_code == 503
+
+
+def test_eval_endpoints_cannot_touch_demo_or_pilot_chats(open_app):
+    client = open_app(tms_api_key="own-key")
+    client.post("/demo", data={"reason": "COD_NOT_READY", "language": "en"})
+    assert client.post("/api/eval/conversations/1/messages", json={"text": "hi"}).status_code == 404
+
+
+def test_old_chat_without_chat_info_still_works(open_app):
+    client = open_app()
+    started = client.post("/api/eval/conversations", json=START).json()
+    with client.app.state.session_factory() as session:
+        session.delete(session.get(ChatInfo, int(started["conversation_id"])))
+        session.commit()
+    url = f"/api/eval/conversations/{started['conversation_id']}/messages"
+    assert client.post(url, json={"text": "hello"}).json()["messages"]

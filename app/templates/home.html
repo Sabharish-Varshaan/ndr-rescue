@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body_class %}narrow{% endblock %}
+{% block body %}
+<main>
+  <h1>NDR Rescue</h1>
+  <p class="lead">When a delivery fails, we chat with the customer and fix it before the parcel goes back to the seller.</p>
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  <form class="card" method="post" action="/demo">
+    <h2>Try a demo chat</h2>
+    <p class="muted">You play the customer. We create a test parcel and open its chat.</p>
+    <label>Why did the delivery fail?
+      <select name="reason">{% for value, name in REASONS.items() %}<option value="{{ value }}">{{ name }}</option>{% endfor %}</select>
+    </label>
+    <label>Language
+      <select name="language">{% for value, name in LANGUAGES.items() %}<option value="{{ value }}">{{ name }}</option>{% endfor %}</select>
+    </label>
+    <button>Start the chat</button>
+  </form>
+  <p><a href="/console">Open the desk console</a></p>
+</main>
+{% endblock %}

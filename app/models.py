@@ -122,3 +122,20 @@ class OptOut(Base):
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tms_tenants.id"))
     phone_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatInfo(Base):
+    """Chat link and origin. A new table, because create_all never adds columns to `conversations`.
+    Chats from before this table have no row here: read them as source "eval"."""
+    __tablename__ = "chat_info"
+    __table_args__ = (CheckConstraint("source IN ('pilot', 'demo', 'eval')", name="ck_chat_source"),)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)  # secret part of the customer's chat link
+    source: Mapped[str] = mapped_column(String(10))
+
+
+class OutreachStart(Base):
+    """Saved once per tenant, after the first complete poll. Shipments up to this id are the old backlog."""
+    __tablename__ = "outreach_starts"
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tms_tenants.id"), primary_key=True)
+    last_backlog_id: Mapped[int] = mapped_column(Integer)

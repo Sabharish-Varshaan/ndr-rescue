@@ -20,6 +20,7 @@ class FakeTms:
         self.default = default
         self.requests = []
         self.unserviceable = set()  # pincodes the TMS does not serve
+        self.sandbox_count = 0
         self.saved_writes = {}  # idempotency key -> response body
         self.shipments = {"AWB1": self._new_shipment("AWB1")}
         self.ndrs = [{"ndr_id": f"N{i}", "awb": f"AWB{i}", "customer": {"phone": PHONE},
@@ -62,6 +63,14 @@ class FakeTms:
             data = self.ndrs[(page - 1) * per_page: page * per_page]
             next_page = page + 1 if page * per_page < len(self.ndrs) else None
             return httpx.Response(200, json={"data": data, "page": page, "next_page": next_page})
+        if request.method == "POST" and path == "/v1/sandbox/ndr":
+            data = json.loads(request.content)
+            self.sandbox_count += 1
+            return httpx.Response(201, json={
+                "ndr_id": f"S{self.sandbox_count}", "awb": f"DLVS{self.sandbox_count}", "brand": "Plum",
+                "reason_code": data["reason_code"], "payment_mode": "COD", "cod_amount": 500,
+                "customer": {"name": data["customer_name"], "phone": PHONE, "preferred_language": data["language"]},
+                "address": {"line1": LINE1, "city": "Mumbai", "pincode": "400013"}})
         if request.method == "GET" and path.startswith("/v1/pincodes/"):
             pincode = path.split("/")[-1]
             return httpx.Response(200, json={"pincode": pincode, "valid": True,

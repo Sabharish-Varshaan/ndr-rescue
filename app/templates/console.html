@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Desk console{% endblock %}
+{% macro choice(label, name, options, any="Any") %}
+<label>{{ label }}
+  <select name="{{ name }}">
+    {% if any %}<option value="">{{ any }}</option>{% endif %}
+    {% for value, text in options %}<option value="{{ value }}"{% if filters[name] == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+{% block body %}
+<header class="top">
+  <h1>Desk console</h1>
+  <form method="post" action="/console/logout"><button class="quiet">Log out</button></form>
+</header>
+<main>
+  <section data-live="/api/console/metrics?source={{ filters.source | urlencode }}" data-seconds="15" aria-label="Metrics">{% include "_metrics.html" %}</section>
+  <form class="filters" data-auto-submit method="get" action="/console">
+    {{ choice("Source", "source", SOURCES.items(), any="") }}
+    {{ choice("Needs desk", "needs_desk", [("yes", "Yes"), ("no", "No")]) }}
+    {{ choice("Status", "status", STATUSES.items()) }}
+    {{ choice("Reason", "reason", REASONS.items()) }}
+    {{ choice("Language", "language", LANGUAGES.items()) }}
+    <label>Brand
+      <select name="brand"><option value="">Any</option>{% for brand in brands %}<option{% if filters.brand == brand %} selected{% endif %}>{{ brand }}</option>{% endfor %}</select>
+    </label>
+    <noscript><button>Filter</button></noscript>
+  </form>
+  <section data-live="/api/console/list?{{ query }}&amp;page_number={{ page }}" data-seconds="5" aria-label="Chats">{% include "_list.html" %}</section>
+</main>
+{% endblock %}

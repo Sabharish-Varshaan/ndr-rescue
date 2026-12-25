@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Console login{% endblock %}
+{% block body_class %}narrow{% endblock %}
+{% block body %}
+<main>
+  <h1>Desk console</h1>
+  {% if missing %}
+  <p class="notice bad" role="alert">The console is off, because these settings are missing on the server: {{ missing | join(", ") }}. The rest of the app works.</p>
+  {% else %}
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  <form class="card" method="post" action="/console/login">
+    <label>User <input name="user" autocomplete="username" maxlength="200" required></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" maxlength="200" required></label>
+    <button>Log in</button>
+  </form>
+  {% endif %}
+  <p><a href="/">Home</a></p>
+</main>
+{% endblock %}

@@ -12,13 +12,16 @@ import os
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app import eval_api, repository
+from app import auth, console, eval_api, repository, web
 from app.agent import ChatAgent
 from app.ai_fallback import AiFallback
 from app.db import init_db, make_engine, make_session_factory
+from app.pages import HERE
 from app.poller import run_poller
+from app.reminders import run_reminders
 from app.settings import load_settings
 from app.tenants import TenantClients
 
@@ -50,16 +53,21 @@ async def lifespan(app):
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.clients = clients
-    app.state.agent = ChatAgent(session_factory, clients, settings.phone_hash_salt, ai)
+    app.state.own_tenant_id = own_tenant_id
+    app.state.login_guard = auth.LoginGuard()
+    agent = app.state.agent = ChatAgent(session_factory, clients, settings.phone_hash_salt, ai)
+    missing = auth.missing_settings(settings)
+    if missing:  # everything else still works
+        logger.warning("The console is OFF. Set %s to turn it on.", ", ".join(missing))
 
-    poller = None
+    tasks = [asyncio.create_task(run_reminders(session_factory, agent, settings.reminder_after_minutes))]
     if settings.poll_enabled and own_tenant_id is not None:
-        poller = asyncio.create_task(run_poller(session_factory, clients, settings, own_tenant_id))
+        tasks.append(asyncio.create_task(run_poller(session_factory, clients, settings, own_tenant_id, agent)))
     yield
-    if poller:
-        poller.cancel()
+    for task in tasks:
+        task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
-            await poller
+            await task
     if ai:
         await ai.close()
     await clients.close_all()
@@ -68,6 +76,9 @@ async def lifespan(app):
 
 app = FastAPI(title="NDR Rescue", lifespan=lifespan)
 app.include_router(eval_api.router)
+app.include_router(web.router)
+app.include_router(console.router)
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 
 @app.get("/health")

@@ -6,6 +6,7 @@ The draft (action + details) lives in the database, so a restart does not lose i
 
 import asyncio
 import collections
+import contextlib
 import logging
 from datetime import date, datetime, timezone
 
@@ -68,65 +69,69 @@ class ChatAgent:
         self._clock = clock  # tests pass a fixed time here
         self._locks = collections.defaultdict(asyncio.Lock)  # one lock per conversation
 
-    # ---------- the two public functions ----------
+    # ---------- the public functions ----------
 
-    async def start_conversation(self, tenant_id, awb, stop_per_shipment=False):
+    async def start_conversation(self, tenant_id, awb, stop_per_shipment=False, source="pilot"):
         """Open a chat for a saved shipment. Returns (conversation id, messages to send)."""
         with self._session_factory() as session:
             shipment = repository.get_shipment(session, tenant_id, awb)
             language = guess_language(shipment.preferred_language, shipment.city)
-            conversation, draft = repository.create_conversation(session, tenant_id, awb, language, stop_per_shipment)
+            conversation, draft = repository.create_conversation(session, tenant_id, awb, language, stop_per_shipment,
+                                                                  source)
             turn = Turn(session, conversation, draft, shipment, None, self._clock())
-            if self._is_blocked(turn):
+            if self.is_blocked(turn):
                 conversation.state = "opted_out"
                 turn.log("OPENING_SKIPPED", "customer opted out")
             else:
                 if shipment.reason_code == "ADDRESS_ISSUE":
                     turn.set_draft("address", {})
                 turn.say(OPENINGS.get(shipment.reason_code, "open_not_reachable"), brand=shipment.brand or "")
-            return conversation.id, self._finish(turn)
+            return conversation.id, self.finish(turn)
 
-    async def handle_message(self, conversation_id, text):
-        """Handle one customer message. Returns the messages to send, after any TMS write has finished."""
+    @contextlib.asynccontextmanager
+    async def open_turn(self, conversation_id):
+        """Lock one conversation and load its rows. Everything that changes a chat goes through here:
+        customer messages, the desk and reminders. So two of them can never act at the same time."""
         async with self._locks[conversation_id]:
             with self._session_factory() as session:
                 conversation = session.get(Conversation, conversation_id)
+                if conversation is None:
+                    raise LookupError("no such conversation")
                 draft = session.get(ChatDraft, conversation_id)
                 shipment = repository.get_shipment(session, conversation.tenant_id, conversation.awb)
                 client = self._clients.get(session.get(TmsTenant, conversation.tenant_id))
-                turn = Turn(session, conversation, draft, shipment, client, self._clock())
+                yield Turn(session, conversation, draft, shipment, client, self._clock())
 
-                repository.add_message(session, conversation, "customer", text, "")
-                session.commit()  # saved even if something below fails
-                if self._is_blocked(turn):
-                    return []
+    async def handle_message(self, conversation_id, text):
+        """Handle one customer message. Returns the messages to send, after any TMS write has finished."""
+        async with self.open_turn(conversation_id) as turn:
+            conversation, draft = turn.conversation, turn.draft
+            repository.add_message(turn.session, conversation, "customer", text, "")
+            turn.session.commit()  # saved even if something below fails
+            if self.is_blocked(turn):
+                return []
 
-                conversation.language = detect_language(text, conversation.language)
-                meaning = understand(text, today_ist(turn.now), in_address=draft.action == "address",
-                                     confirming=conversation.state == "confirming")
-                source = "rules"
-                if meaning.intent == "unsure" and draft.action != "address" and not conversation.human_takeover:
-                    source = await self._ask_ai(turn, text, meaning)
-                turn.log("DECISION", f"intent={meaning.intent} source={source} state={conversation.state}")
+            conversation.language = detect_language(text, conversation.language)
+            meaning = understand(text, today_ist(turn.now), in_address=draft.action == "address",
+                                 confirming=conversation.state == "confirming")
+            source = "rules"
+            if meaning.intent == "unsure" and draft.action != "address" and not conversation.human_takeover:
+                source = await self._ask_ai(turn, text, meaning)
+            turn.log("DECISION", f"intent={meaning.intent} source={source} state={conversation.state}")
 
-                if meaning.intent == "opt_out":
-                    await self._opt_out(turn)
-                elif not conversation.human_takeover:  # a person is chatting: we only watch for STOP
-                    await self._answer(turn, text, meaning)
-                return self._finish(turn)
+            if meaning.intent == "opt_out":
+                await self._opt_out(turn)
+            elif not conversation.human_takeover:  # a person is chatting: we only watch for STOP
+                await self._answer(turn, text, meaning)
+            return self.finish(turn)
 
     # ---------- small helpers ----------
 
-    def _is_blocked(self, turn):
+    def is_blocked(self, turn):
         """True if this customer said STOP before."""
-        tenant_id, awb, phone = turn.conversation.tenant_id, turn.conversation.awb, turn.shipment.customer_phone
-        if repository.shipment_opted_out(turn.session, tenant_id, awb):
-            return True
-        if turn.draft.stop_per_shipment or not phone:
-            return False
-        return repository.is_opted_out(turn.session, tenant_id, phone, self._salt)
+        return repository.is_blocked(turn.session, turn.shipment, turn.draft.stop_per_shipment, self._salt)
 
-    def _finish(self, turn):
+    def finish(self, turn):
         """Save our replies and everything else from this turn. Returns the reply texts."""
         for name, text in turn.replies:
             repository.add_message(turn.session, turn.conversation, "agent", text, f"template={name}")

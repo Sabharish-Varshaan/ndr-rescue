@@ -68,7 +68,7 @@ async def play(chat, session_factory, clients, agent, tenant_id, fake):
 
     with session_factory() as session:
         repository.save_ndr(session, tenant_id, make_ndr(chat))
-    conversation_id, opening = await agent.start_conversation(tenant_id, awb, stop_per_shipment=True)
+    conversation_id, opening = await agent.start_conversation(tenant_id, awb, stop_per_shipment=True, source="eval")
     if len(opening) != 1:
         problems.append("no opening message")
 

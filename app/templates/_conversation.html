@@ -1,0 +1,54 @@
+{% macro action(path, text, style="") %}
+<form data-send method="post" action="/api/console/chats/{{ chat.id }}/{{ path }}"><button class="{{ style }}">{{ text }}</button></form>
+{% endmacro %}
+{% if open_writes %}
+<div class="notice bad" role="alert">
+  <strong>We do not know if the TMS saved this:</strong>
+  {% for write in open_writes %}<span>{{ write.action }} ({{ write.status }}, {{ write.created_at | ist }})</span>{% endfor %}
+  <p>Checking sends the same request with the same key, so it cannot book twice.</p>
+  {{ action("check-writes", "Check again") }}
+</div>
+{% endif %}
+{% if blocked %}<p class="notice">This customer opted out. Nobody may message them.</p>{% endif %}
+<div class="line actions">
+  <span class="badge {{ status }}">{{ STATUSES.get(status, status) }}</span>
+  {% if draft.needs_desk %}<span class="badge desk">Needs desk</span>{% endif %}
+  {% if chat.human_takeover %}{{ action("handback", "Hand back to the bot", "quiet") }}{% else %}{{ action("takeover", "Take over") }}{% endif %}
+  {% if token %}<a href="/chat/{{ token }}" target="_blank" rel="noopener">Customer's view</a>{% endif %}
+</div>
+<div class="columns">
+  <section class="card" aria-label="Messages">
+    <h2>Messages</h2>
+    <div class="messages" tabindex="0"><div>
+    {% for message in messages %}
+    <div class="bubble {{ 'theirs' if message.sender == 'customer' else 'mine' }}">
+      <span class="who">{{ {"customer": "Customer", "human": "Desk", "agent": "Bot"}[message.sender] }}</span>
+      <p>{{ message.text }}</p>
+      <time>{{ message.created_at | ist }}</time>
+    </div>
+    {% else %}<p class="muted">No messages.</p>{% endfor %}
+    </div></div>
+  </section>
+  <div>
+    <section class="card">
+      <h2>Shipment</h2>
+      <dl>
+        <dt>Brand</dt><dd>{{ shipment.brand or "–" }}</dd>
+        <dt>Reason</dt><dd>{{ REASONS.get(shipment.reason_code, shipment.reason_code or "–") }}</dd>
+        <dt>Courier note</dt><dd>{{ shipment.courier_remark or "–" }}</dd>
+        <dt>Payment</dt><dd>{{ shipment.payment_mode or "–" }}{% if shipment.cod_amount %}, ₹{{ shipment.cod_amount }}{% endif %}</dd>
+        <dt>Customer</dt><dd>{{ shipment.customer_name or "–" }}</dd>
+        <dt>Phone</dt><dd>{{ shipment.customer_phone | mask_phone }}</dd>
+        <dt>Address</dt><dd>{{ [shipment.address_line1, shipment.landmark, shipment.city, shipment.pincode] | select | join(", ") or "–" }}</dd>
+        <dt>Language</dt><dd>{{ LANGUAGES.get(chat.language, "–") }}</dd>
+        <dt>Source</dt><dd>{{ source }}</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Timeline</h2>
+      <ol class="timeline">
+        {% for event in events %}<li><time>{{ event.created_at | ist }}</time> <strong>{{ event.event }}</strong> <span>{{ event.detail or "" }}</span></li>{% endfor %}
+      </ol>
+    </section>
+  </div>
+</div>

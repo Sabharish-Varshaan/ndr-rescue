@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from app import repository
 from app.models import TmsTenant
+from app.outreach import start_outreach
 from app.tms_client import TmsError
 
 logger = logging.getLogger(__name__)
@@ -36,8 +37,10 @@ async def poll_tenant(session_factory, client, tenant_id, per_page=100, page_del
     return new_count
 
 
-async def poll_once(session_factory, clients, per_page=100, page_delay=4.0, sleep=asyncio.sleep, only_tenant_id=None):
-    """Poll every tenant once (or only one). One tenant failing does not stop the others."""
+async def poll_once(session_factory, clients, per_page=100, page_delay=4.0, sleep=asyncio.sleep, only_tenant_id=None,
+                    after_poll=None):
+    """Poll every tenant once (or only one). One tenant failing does not stop the others.
+    `after_poll(tenant_id)` runs only when every page was fetched."""
     with session_factory() as session:
         query = select(TmsTenant)
         if only_tenant_id is not None:
@@ -47,19 +50,24 @@ async def poll_once(session_factory, clients, per_page=100, page_delay=4.0, slee
     for tenant in tenants:
         try:
             total += await poll_tenant(session_factory, clients.get(tenant), tenant.id, per_page, page_delay, sleep)
+            if after_poll:
+                await after_poll(tenant.id)
         except TmsError as error:
             logger.warning("poll failed for tenant %d: %s", tenant.id, error.code)
     logger.info("poll finished: %d new shipments", total)
     return total
 
 
-async def run_poller(session_factory, clients, settings, tenant_id):
-    """Poll our own tenant forever, every poll_interval_seconds. Stopped by cancelling the task.
+async def run_poller(session_factory, clients, settings, tenant_id, agent):
+    """Poll our own tenant forever, then open chats for new NDRs. Stopped by cancelling the task.
     Eval tenants are not polled: that would use up the rate limit their chats need."""
+    async def start_chats(polled_tenant_id):
+        await start_outreach(session_factory, agent, polled_tenant_id, settings.outreach_limit)
+
     while True:
         try:
             await poll_once(session_factory, clients, settings.poll_per_page, settings.poll_page_delay_seconds,
-                            only_tenant_id=tenant_id)
+                            only_tenant_id=tenant_id, after_poll=start_chats)
         except Exception:
             logger.exception("poller crashed; will try again next round")
         await asyncio.sleep(settings.poll_interval_seconds)

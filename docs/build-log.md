@@ -74,3 +74,17 @@
 - **New intents:** "already received" flags the desk and writes nothing. "Who are you / scam?" gets a polite explanation.
 - **Second probe:** 38 more unseen messages scored 33/38 (87%) before fixes. Four fixed. Left as is: "What happens if I
   return it?" gets our "should we return it?" question, which writes nothing without a yes.
+
+## 2026-12-25: console, customer chat, outreach and reminders
+- **Bug:** the reminder query failed with "returned no FROM clauses". Its "last message" subquery and the outer query both
+  use the conversations table, so SQLAlchemy removed it from the subquery. **Fix:** `.correlate(Conversation)`.
+- **Bug (found while planning):** the eval endpoints have no login and allowed every chat with `stop_per_shipment`. Demo chats
+  use that too, so strangers could have written into them by guessing an id. **Fix:** they check `source == "eval"`.
+- **Bug (found while planning):** after a takeover and hand back, a "yes" could confirm the bot's old draft.
+  **Fix:** hand back clears the draft.
+- **Bug (found while building):** "Check again" could re-send an old unknown booking after the customer had chosen a return.
+  **Fix:** if the opposite change was confirmed later, the old one is marked `failed` (`OUTDATED`) and not sent.
+- **Bug:** metric tooltips would have left the screen on a phone. **Fix:** they are as wide as their own box.
+- **Design:** metrics read `tms_writes`, not `conversation.outcome`, because a later STOP overwrites the outcome.
+- **Design:** chats from before the `chat_info` table have no row there. Every query reads them as `eval`.
+- **Checked on Postgres too:** the tests use SQLite, so the pages, reminders and outreach were also run on a local Postgres.

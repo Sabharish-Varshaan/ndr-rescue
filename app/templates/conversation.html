@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ chat.awb }}{% endblock %}
+{% block body %}
+<header class="top"><a href="/console">← All chats</a><h1>{{ chat.awb }}</h1></header>
+<main data-live="/api/console/chats/{{ chat.id }}" data-seconds="4">{% include "_conversation.html" %}</main>
+<form class="composer desk-composer" data-send method="post" action="/api/console/chats/{{ chat.id }}/reply">
+  <p class="form-message" role="status"></p>
+  <input name="text" maxlength="1000" autocomplete="off" placeholder="Take over, then reply here" aria-label="Reply as a person" required>
+  <button>Reply</button>
+</form>
+{% endblock %}

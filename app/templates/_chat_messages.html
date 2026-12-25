@@ -1,0 +1,8 @@
+{% for message in messages %}
+<div class="bubble {{ 'mine' if message.sender == 'customer' else 'theirs' }}">
+  {% if message.sender == "human" %}<span class="who">Team member</span>{% endif %}
+  <p>{{ message.text }}</p>
+  <time>{{ message.created_at | ist }}</time>
+</div>
+{% endfor %}
+{% if conversation.state == "opted_out" %}<p class="muted center">Messages are off for this parcel.</p>{% endif %}

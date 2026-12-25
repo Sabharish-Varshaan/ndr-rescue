@@ -1,0 +1,16 @@
+{% macro metric(name, value, help) %}
+<div class="metric">
+  <span class="value">{{ value }}</span>
+  <span class="name">{{ name }}</span>
+  <button type="button" class="tip" aria-label="{{ name }}: {{ help }}">?<span class="tip-text" aria-hidden="true">{{ help }}</span></button>
+</div>
+{% endmacro %}
+<p class="muted">Showing: {{ source_name }}. Each parcel counts once.</p>
+<div class="metrics">
+  {{ metric("Contacted", metrics.contacted, "Parcels where we sent at least one message.") }}
+  {{ metric("Resolved", metrics.resolved, "Contacted parcels where the TMS confirmed a new slot, address, prepaid switch or return.") }}
+  {{ metric("Rescued (confirmed fixes)", "–" if metrics.rescued_percent is none else metrics.rescued_percent ~ "%", "Parcels whose last confirmed change is a fix, not a return (" ~ metrics.rescued ~ "), divided by contacted (" ~ metrics.contacted ~ "). The sandbox does not simulate delivery, so this is not parcels delivered.") }}
+  {{ metric("Median time to resolve", metrics.median_seconds | duration, "The middle value of: first confirmed change minus the start of the chat.") }}
+  {{ metric("Needs desk", metrics.needs_desk, "Chats flagged for a person that nobody has taken over yet.") }}
+  {{ metric("Opt-outs", metrics.opt_outs, "Parcels where the customer said STOP in the chat.") }}
+</div>

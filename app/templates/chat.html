@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Your delivery{% endblock %}
+{% block body_class %}chat-page{% endblock %}
+{% block body %}
+<header class="chat-header">
+  <strong>{{ brand or "Your parcel" }} delivery help</strong>
+  <span>Parcel {{ conversation.awb }}</span>
+</header>
+<main class="chat-scroll" data-live="/chat/{{ token }}/messages" data-seconds="3" data-stick-to-bottom aria-live="polite">
+  {% include "_chat_messages.html" %}
+</main>
+<form class="composer" data-send method="post" action="/chat/{{ token }}/messages">
+  <p class="form-message" role="status"></p>
+  <input name="text" maxlength="1000" autocomplete="off" placeholder="Type a message" aria-label="Your message" required>
+  <button>Send</button>
+</form>
+{% endblock %}

@@ -1,0 +1,24 @@
+<p class="muted">{{ total }} chat{{ "" if total == 1 else "s" }}</p>
+<ul class="chats">
+  {% for row in rows %}
+  <li><a href="/console/chats/{{ row.chat.id }}">
+    <span class="line">
+      <strong>{{ row.shipment.brand or "No brand" }}</strong>
+      <span class="badge {{ row.status }}">{{ STATUSES.get(row.status, row.status) }}</span>
+      {% if row.draft.needs_desk %}<span class="badge desk">Needs desk</span>{% endif %}
+      <time>{{ (row.last.created_at if row.last else row.chat.started_at) | ist }}</time>
+    </span>
+    <span class="preview">{% if row.last %}{{ {"customer": "Customer", "human": "Desk", "agent": "Bot"}[row.last.sender] }}: {{ row.last.text | truncate(110) }}{% else %}No messages{% endif %}</span>
+    <span class="muted">{{ row.chat.awb }} · {{ REASONS.get(row.shipment.reason_code, row.shipment.reason_code or "No reason") }} · {{ LANGUAGES.get(row.chat.language, "?") }} · {{ row.source }}</span>
+  </a></li>
+  {% else %}
+  <li class="empty">No chats match these filters.</li>
+  {% endfor %}
+</ul>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a href="/console?{{ query }}&amp;page_number={{ page - 1 }}">Newer</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="/console?{{ query }}&amp;page_number={{ page + 1 }}">Older</a>{% endif %}
+</nav>
+{% endif %}

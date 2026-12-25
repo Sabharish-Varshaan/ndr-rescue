@@ -228,6 +228,13 @@ class TmsClient:
         pincode = validate_pincode(pincode)
         return await self._request("GET", f"/v1/pincodes/{pincode}")
 
+    # ---------- sandbox ----------
+
+    async def create_sandbox_ndr(self, reason_code, language, customer_name, *, idempotency_key):
+        """Create a test NDR for the demo page. Returns the NDR object."""
+        body = {"reason_code": reason_code, "language": language, "customer_name": customer_name}
+        return await self._request("POST", "/v1/sandbox/ndr", json=body, idempotency_key=idempotency_key)
+
     # ---------- writes ----------
 
     async def book_reattempt(self, awb, date, slot, note="", *, idempotency_key):
