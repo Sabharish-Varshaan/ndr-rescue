@@ -45,6 +45,11 @@ A customer in a chat about a missed delivery writes "kal shaam".
 
 STOP is the exception. It needs no second yes. Our own list is updated first, so the silence holds even if the TMS is down.
 
+## Two timelines in the console
+Our own events come from the database. The TMS's events are read when the desk opens a parcel, and kept in memory for 60 seconds.
+The page opens without waiting. The first refresh asks the TMS, for at most 3 seconds. If the TMS is slow or down, the page still
+works and says that the TMS events are missing.
+
 ## Data model
 | Table | One row is | Worth knowing |
 |---|---|---|
@@ -91,7 +96,7 @@ sequenceDiagram
 - **After a crash** the row is still there with its key, so the same request reuses it.
 - **While a result is unknown** the customer hears "could not confirm yet", never "done".
 - **"Check again"** in the console sends the same key. If it works, the customer is told, unless they opted out.
-- **A new choice** for the same action waits until the older unknown write is settled.
+- **A new choice** for the same action waits until the older unknown write is settled. The old result gets its own event, `OLD_WRITE_SETTLED`.
 - **An old booking** is not sent again if a later return was confirmed, and the other way round.
 
 ## Privacy
@@ -102,6 +107,7 @@ sequenceDiagram
 | Phone on the STOP list | Salted hash | The plain phone stays in `shipments`. The console shows the last 4 digits |
 | Chat links | Hidden in our own log | A log filter writes `/chat/***` |
 | Database values and invalid input | Not in logs or error answers | `hide_parameters`, and our own 422 answer |
+| The TMS's event details | Not read from the timeline | They can hold an address. The console shows only the event name and time, labelled "TMS" |
 | TMS keys | Database only | Never in a log, a page or an error |
 
 Limits: the desk sees names and addresses, because it needs them. The database stores them in plain text, and nothing deletes old data yet.

@@ -119,3 +119,10 @@
 - **Gap found (not fixed yet):** `docs/discovery.md` prints as 3 A4 pages, not 2.
 - **Fixed in the discovery note:** it promised a check on every outgoing message, customer replies ahead of polling, and a hand-over for late dates. We built
   template tests, slow polling and "nearest valid days" instead.
+
+## 2026-12-26: both gaps closed, and the TMS's own events in the console
+- **Fixed:** settling an older unknown write now adds an `OLD_WRITE_SETTLED` event. The 2-bookings, 1-event case is a test, for a done and a failed result.
+- **Fixed:** `docs/discovery.md` is 2 A4 pages (11pt text, 18 mm margins, as in the first check), by cutting words. All sections are kept.
+- **New:** the console shows the TMS's events next to ours, labelled "TMS". Only the name and time are used, because the detail text can hold an address.
+- **Design:** a failure is remembered for 60 seconds too. Otherwise an open page would ask a broken TMS every 4 seconds and use up the rate limit.
+- **Design:** the page opens without asking the TMS. Only the refresh asks, for at most 3 seconds.

@@ -7,7 +7,9 @@ from fastapi.responses import RedirectResponse
 
 from app import auth, console_data, desk
 from app.console_data import SOURCES, STATUSES, Filters
+from app.models import Conversation, TmsTenant
 from app.pages import page
+from app.tms_events import merge_timelines
 
 router = APIRouter()
 pages = APIRouter(prefix="/console", dependencies=[Depends(auth.require_login_page)])
@@ -67,6 +69,17 @@ def metric_values(request, source):
                 "source_name": SOURCES.get(source, SOURCES["live"])}
 
 
+async def ask_tms(request: Request, conversation_id: int):
+    """The TMS's own events for this parcel, or None if the TMS did not answer."""
+    state = request.app.state
+    with state.session_factory() as session:
+        chat = session.get(Conversation, conversation_id)
+        if chat is None:
+            return None  # chat_values answers 404
+        client = state.clients.get(session.get(TmsTenant, chat.tenant_id))
+    return await state.tms_timeline.get(client, chat.tenant_id, chat.awb)
+
+
 def chat_values(request, conversation_id):
     state = request.app.state
     with state.session_factory() as session:
@@ -86,7 +99,9 @@ def console_page(request: Request, filters: Filters = Depends(), page_number: in
 
 @pages.get("/chats/{conversation_id}")
 def conversation_page(request: Request, conversation_id: int):
-    return page(request, "conversation.html", **chat_values(request, conversation_id))
+    """Opens at once, without waiting for the TMS. The first refresh, right after, brings the TMS events."""
+    values = chat_values(request, conversation_id)
+    return page(request, "conversation.html", **values, timeline=merge_timelines(values["events"], None), tms_note="Asking the TMS…")
 
 
 # ---------- pieces of HTML for the live refresh ----------
@@ -102,8 +117,10 @@ def metrics_piece(request: Request, source: str = "live"):
 
 
 @api.get("/chats/{conversation_id}")
-def conversation_piece(request: Request, conversation_id: int):
-    return page(request, "_conversation.html", **chat_values(request, conversation_id))
+def conversation_piece(request: Request, conversation_id: int, tms_events=Depends(ask_tms)):
+    values = chat_values(request, conversation_id)
+    note = "The TMS is not answering, so its events are missing here." if tms_events is None else ""
+    return page(request, "_conversation.html", **values, timeline=merge_timelines(values["events"], tms_events), tms_note=note)
 
 
 # ---------- the desk's actions ----------

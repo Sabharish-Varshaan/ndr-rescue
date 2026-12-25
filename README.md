@@ -71,10 +71,10 @@ Each line was checked against the code on 26 December 2026.
 
 | ID | Feature | Status | What is there, and what is missing |
 |---|---|---|---|
-| M1 | Discovery note | **Partial** | [docs/discovery.md](docs/discovery.md) has users, today's process, success metrics, scope, non-scope and risks. **Missing:** it prints as 3 A4 pages, and the limit is 2 |
+| M1 | Discovery note | **Done** | [docs/discovery.md](docs/discovery.md): users, today's process, success metrics, scope, non-scope and risks. 2 A4 pages at 11pt |
 | M2 | TMS integration | **Done** | Retries with growing waits, 28 calls a minute per key, all pages, one idempotency key per decision and a read-back. NDRs come by polling only, not by webhook |
 | M3 | Conversation agent | **Done** | An opening for each of the 5 reasons, 4 languages, slot, address with landmark and pincode check, prepaid, always confirmed back. One reminder, polite close. The city of an address cannot be changed |
-| M4 | Write-back and timeline | **Partial** | Re-attempt, address, prepaid, return and opt-out reach the TMS, and each parcel has a timeline. **Missing:** (1) when an older unknown write is settled by a newer request, its result is not on the timeline; (2) events that start in the TMS, such as a delivery, are not read |
+| M4 | Write-back and timeline | **Done** | Re-attempt, address, prepaid, return and opt-out reach the TMS. The console shows our events and the TMS's own events in one timeline. TMS events are read when the desk opens a parcel. They are not saved, so a delivery does not change our metrics |
 | M5 | Ops console | **Done** | Live list with filters, conversation view, takeover and hand back, all four metrics. Rescued % counts confirmed fixes, because the sandbox does not simulate delivery |
 | M6 | Safety | **Done** | The AI sees only allowed words, our logs hold no personal data, replies are fixed templates, STOP works in every state. Desk staff type freely, so their replies are not checked for promises |
 | G1 | Eval harness and cost per rescue | **Partial** | The eval on the 300 samples is done: 300/300. **Missing:** a real rupee number. [docs/cost.md](docs/cost.md) has the formula, but no prices |

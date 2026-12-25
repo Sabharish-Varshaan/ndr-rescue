@@ -46,8 +46,9 @@
     </section>
     <section class="card">
       <h2>Timeline</h2>
+      {% if tms_note %}<p class="muted">{{ tms_note }}</p>{% endif %}
       <ol class="timeline">
-        {% for event in events %}<li><time>{{ event.created_at | ist }}</time> <strong>{{ event.event }}</strong> <span>{{ event.detail or "" }}</span></li>{% endfor %}
+        {% for row in timeline %}<li><time>{{ row.time | ist }}</time> {% if row.source %}<span class="badge">{{ row.source }}</span> {% endif %}<strong>{{ row.name }}</strong> <span>{{ row.detail }}</span></li>{% endfor %}
       </ol>
     </section>
   </div>

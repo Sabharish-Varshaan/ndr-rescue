@@ -63,6 +63,8 @@ async def start_write(session, client, tenant_id, awb, action, body):
             raise WriteNotSettled(f"earlier {action} write for {awb} is still unknown") from error
         except TmsError:
             pass  # the old write failed cleanly; nothing saved, safe to move on
+        # Its own timeline event. create_write below commits it together with the new write.
+        repository.add_event(session, tenant_id, awb, "OLD_WRITE_SETTLED", f"action={action} status={latest.status}")
 
     elif latest is not None and latest.status == "done" and latest.body == body:
         return latest, True

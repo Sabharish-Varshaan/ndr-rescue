@@ -270,6 +270,20 @@ async def test_asking_again_after_an_unknown_write_reuses_the_key(chat):
     assert len(chat.fake.bookings("AWB1")) == 1
 
 
+@pytest.mark.parametrize("old_result", ["done", "failed"])
+async def test_an_old_unknown_booking_gets_its_own_event_when_it_is_settled(chat, old_result):
+    chat.fake.script = ["500"] * 8  # the booking and the read-back fail: unknown
+    await chat.say("tomorrow evening", "yes")
+    await chat.say("tomorrow morning")
+    chat.fake.script = ["ok"] if old_result == "done" else ["500"] * 4  # then the read-back says "not saved"
+    assert "Done" in await chat.say("yes")
+    assert len(chat.fake.bookings("AWB1")) == (2 if old_result == "done" else 1)
+    assert [event for event in chat.events() if "WRITE" in event[0]] == [
+        ("TMS_WRITE", "action=reattempt status=not_confirmed code=UNKNOWN_OUTCOME"),
+        ("OLD_WRITE_SETTLED", f"action=reattempt status={old_result}"),
+        ("TMS_WRITE", "action=reattempt status=done")]
+
+
 async def test_lost_response_books_once(chat):
     await chat.say("tomorrow evening")
     chat.fake.script = ["lose-response"]

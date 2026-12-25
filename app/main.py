@@ -27,6 +27,7 @@ from app.privacy import HideChatLinks, invalid_input
 from app.reminders import run_reminders
 from app.settings import load_settings
 from app.tenants import TenantClients
+from app.tms_events import TmsTimeline
 
 logger = logging.getLogger(__name__)
 # At INFO, httpx logs full URLs, and ours contain pincodes.
@@ -59,6 +60,7 @@ async def lifespan(app):
     app.state.clients = clients
     app.state.own_tenant_id = own_tenant_id
     app.state.login_guard = auth.LoginGuard()
+    app.state.tms_timeline = TmsTimeline()
     app.state.visitor_limit = VisitorLimit(settings.demo_messages_per_visitor)
     agent = app.state.agent = ChatAgent(session_factory, clients, settings.phone_hash_salt, ai)
     missing = auth.missing_settings(settings)
