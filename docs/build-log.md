@@ -112,3 +112,10 @@
 - **Bug:** the confirmation repeated a landmark like "free delivery", which looked like our promise. **Fix:** such a landmark or street is refused
   and asked for again. A real "Discount Store" is refused too.
 - **Eval after the change:** 300/300 and 30/30, as before. The eval runs without the AI, so it does not measure the smaller AI input.
+
+## 2026-12-26: feature check against M1-M6, G1-G2 and the bonus
+- **Gap found (not fixed yet):** a booking is `unknown`, then the customer picks another slot. `start_write` first settles the old booking with its own key.
+  If that succeeds, the TMS and `tms_writes` show it, but our timeline has no event for it. Checked with the fake TMS: 2 bookings, 1 `done` event.
+- **Gap found (not fixed yet):** `docs/discovery.md` prints as 3 A4 pages, not 2.
+- **Fixed in the discovery note:** it promised a check on every outgoing message, customer replies ahead of polling, and a hand-over for late dates. We built
+  template tests, slow polling and "nearest valid days" instead.

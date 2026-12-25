@@ -67,25 +67,23 @@ Only `PHONE_HASH_SALT` is required. Real values never go into git.
 | `DEMO_MESSAGES_PER_VISITOR` | `60` | Customer messages per visitor per hour, over all demo chats |
 
 ## Feature status
-> **TODO before submitting:** the texts of M1-M6, G1-G2 and the bonus are not in this repo, so the ID column is empty.
-> The features below come from the client brief and the discovery note. Match each one to its ID.
+Each line was checked against the code on 26 December 2026.
 
-| ID | Feature | Status | Notes |
+| ID | Feature | Status | What is there, and what is missing |
 |---|---|---|---|
-| | Poll the NDR feed without duplicates | Done | Every 5 minutes when `POLL_ENABLED=true` |
-| | Receive NDRs by webhook | Not done | Polling is the source of truth, because the webhook drops events |
-| | A chat flow for each of the five failure reasons, in 4 languages | Done | Tamil in English letters is understood and answered in Tamil script |
-| | New slot, corrected address, online payment, return | Done | Saved only after a clear yes |
-| | Safe TMS writes, no double booking | Done | One idempotency key per decision, then a read-back |
-| | STOP | Done | Works at once in every state. Checked before bot, desk and reminder messages |
-| | No promises of refunds, discounts or free delivery | Done | Fixed templates with a test. Desk staff can still type anything |
-| | No phone or address in AI prompts and logs | Done | See Privacy in [ARCHITECTURE.md](ARCHITECTURE.md) |
-| | One reminder, then the desk | Done | Survives a restart without sending twice |
-| | Desk console: live list, filters, takeover, timeline | Done | One shared login for the whole desk |
-| | Metrics | Partial | Counts fixes the TMS confirmed, not delivered parcels. The sandbox does not simulate delivery |
-| | Cost per rescued shipment | Partial | [Formula](docs/cost.md) only. Prices are not filled in |
-| | Reach customers on a real channel (WhatsApp) | Not done | Web chat only. Nothing sends the chat link to a real customer yet |
-| | Voice calls | Not done | Out of scope |
+| M1 | Discovery note | **Partial** | [docs/discovery.md](docs/discovery.md) has users, today's process, success metrics, scope, non-scope and risks. **Missing:** it prints as 3 A4 pages, and the limit is 2 |
+| M2 | TMS integration | **Done** | Retries with growing waits, 28 calls a minute per key, all pages, one idempotency key per decision and a read-back. NDRs come by polling only, not by webhook |
+| M3 | Conversation agent | **Done** | An opening for each of the 5 reasons, 4 languages, slot, address with landmark and pincode check, prepaid, always confirmed back. One reminder, polite close. The city of an address cannot be changed |
+| M4 | Write-back and timeline | **Partial** | Re-attempt, address, prepaid, return and opt-out reach the TMS, and each parcel has a timeline. **Missing:** (1) when an older unknown write is settled by a newer request, its result is not on the timeline; (2) events that start in the TMS, such as a delivery, are not read |
+| M5 | Ops console | **Done** | Live list with filters, conversation view, takeover and hand back, all four metrics. Rescued % counts confirmed fixes, because the sandbox does not simulate delivery |
+| M6 | Safety | **Done** | The AI sees only allowed words, our logs hold no personal data, replies are fixed templates, STOP works in every state. Desk staff type freely, so their replies are not checked for promises |
+| G1 | Eval harness and cost per rescue | **Partial** | The eval on the 300 samples is done: 300/300. **Missing:** a real rupee number. [docs/cost.md](docs/cost.md) has the formula, but no prices |
+| G2 | Config per brand | **Not done** | The brand name appears in messages. Tone, allowed actions and languages are the same for every brand |
+| Bonus | Outbound voice call | **Not done** | |
+| Bonus | Pincode serviceability check | **Done** | Asked before every address is saved |
+| Bonus | Replies in Tamil or Hindi script | **Done** | Both. Tamil in English letters is answered in Tamil script |
+
+**Also not done:** a real channel such as WhatsApp. Nothing sends the chat link to a real customer yet.
 
 ## Eval results
 Every score is kept, including the bad first ones. Details are in the [build log](docs/build-log.md).
@@ -109,7 +107,7 @@ Every score is kept, including the bad first ones. Details are in the [build log
 - **No real messaging channel.** "Sending" means saving a message that the web chat shows.
 - **"Rescued" means a confirmed fix,** not a delivered parcel.
 - **One server process.** The rate limiter, the chat locks, the wrong-login counter and the visitor limit are in memory.
-- **The AI sees very little.** Unknown words are hidden from it, so it often stays unsure, and the customer gets a question instead.
+- **The AI is off on the live app.** When it is on, it sees very little: unknown words are hidden, so it often stays unsure, and the customer gets a question instead.
 - **One gap in hiding names from the AI:** a name that is also a normal word, like "Good", is hidden only after a phrase like
   "my name is", or when it is the name on the parcel. No name in the client's 2,000 events is such a word.
 - **Real landmarks like "Discount Store" are refused,** because our confirmation would repeat the word.
@@ -121,7 +119,7 @@ Every score is kept, including the bad first ones. Details are in the [build log
 
 ## AI usage log (draft, please check)
 **AI in the product:** optional, off without `LLM_API_KEY`. It only names an intent when our rules are unsure. It cannot write to
-the TMS, say yes for a customer, or write a reply. **TODO:** say whether the key is set on the live app.
+the TMS, say yes for a customer, or write a reply. **The key is not set on the live app yet**, so the live app uses our rules only.
 
 **AI used to build it:** Claude Code, with Claude Opus 5.5 selected at the start and Claude Opus 5.6 from 25 December.
 It wrote code, tests and docs from my instructions. I approved the plans and corrected them. Taken from the session history and git:

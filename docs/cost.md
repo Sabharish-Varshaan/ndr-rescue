@@ -18,12 +18,14 @@ R = rescued shipments
 ```
 
 ## Values to fill in
+**Today A = 0:** `LLM_API_KEY` is not set on the live app, so there are no AI calls. The AI rows matter only after it is turned on.
+
 | Symbol | Value | Where to get it | Status |
 |---|---|---|---|
 | H | App and database, ₹ per month | Railway bill, changed to rupees | **CONFIRM** |
 | AI calls | Number per month | `DECISION` events with `source=ai`, **plus** failed and unsure calls, which the timeline does not count. Better: the provider's usage page | **CONFIRM** |
 | Tokens per call | Input and output | Provider's usage page. Our code caps the output at 1,000 tokens per call | **CONFIRM** |
-| AI prices | ₹ per token | Provider's price page. 0 if `LLM_API_KEY` is empty | **CONFIRM** |
+| AI prices | ₹ per token | Provider's price page | **CONFIRM** when the AI is turned on |
 | Messages sent | Number per month | `AGENT_MESSAGE` and `HUMAN_MESSAGE` events | Can be counted |
 | Price per message | ₹ | 0 for today's web chat. A real channel has its own price | **CONFIRM** |
 | Chats handled by a person | Number per month | `HUMAN_TAKEOVER` events | Can be counted |

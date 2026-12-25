@@ -71,16 +71,16 @@ Delivery fails → NDR appears in the TMS → desk works from a spreadsheet → 
 | Risk | What we do |
 |---|---|
 | A write succeeds but its response is lost, and a retry double-books | Reuse one Idempotency-Key per decision, then read the shipment back |
-| TMS returns 500s, or we hit 30 requests a minute | Backoff, one shared rate limiter, customer replies ahead of polling |
+| TMS returns 500s, or we hit 30 requests a minute | Backoff, one shared rate limiter, and slow polling that leaves room for customer replies |
 | "Day after tomorrow" lands on a Sunday | Code checks the date, not the AI, and offers the next valid day |
 | Wrong or unserved pincode | Check 6 digits, then the pincode endpoint, before writing |
-| AI promises a discount | Fixed reply templates, plus a check on every outgoing message |
-| Personal data reaches the AI provider or logs | Mask phones and addresses first; read addresses with our own code |
+| AI promises a discount | Fixed reply templates, and a test that checks every template |
+| Personal data reaches the AI provider or logs | The AI sees only words from an allowed list; our own code reads addresses |
 | Messaging someone who opted out | Opt-out is checked before every send, including reminders |
 
 ## 8. Open questions and assumptions
 
 1. **After an address fix, should we also book a re-attempt?** The samples expect only the address update. We save the address, then book a slot only if the customer picks one.
-2. **Does STOP cover one shipment or every order from that customer?** The call says "never message them again", so we block the phone number across all shipments.
-3. **What if the customer wants a date more than 3 days away?** We offer the latest valid date, or hand over to the desk.
+2. **Does STOP cover one shipment or every order from that customer?** The call says "never message them again", so we block the phone number across all shipments. Demo and eval chats block one shipment, because all sandbox test NDRs share one phone.
+3. **What if the customer wants a date more than 3 days away?** We offer the nearest valid days.
 4. **Which hours may we message customers?** Not discussed. To confirm with Ritu before a real rollout.
