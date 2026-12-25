@@ -232,6 +232,25 @@ async def test_pincode_check_down_writes_nothing_and_flags_the_desk(session_fact
     assert chat.row(ChatDraft).needs_desk and chat.writes() == []
 
 
+@pytest.mark.parametrize("landmark", ["free delivery", "Refund office", "50% discount shop", "muft delivery", "मुफ्त डिलीवरी", "இலவச டெலிவரி"])
+async def test_a_landmark_that_sounds_like_a_promise_is_refused(session_factory, landmark):
+    chat = await start(session_factory, reason="ADDRESS_ISSUE")
+    await chat.say(f"House 14, landmark {landmark}, 400021")
+    with session_factory() as session:
+        assert not any(landmark in text for text in session.scalars(select(Message.text).where(Message.sender == "agent")))
+    assert chat.row(ChatDraft).details == {"line1": "House 14", "pincode": "400021"}  # the good parts are kept
+    await chat.say("near bus stop", "yes")
+    [(name, body)] = chat.writes()
+    assert name == "address" and body["landmark"] == "bus stop"
+
+
+async def test_the_refusal_asks_again_and_covers_the_street_too(session_factory):
+    chat = await start(session_factory, reason="ADDRESS_ISSUE")
+    assert "cannot use that as a landmark" in await chat.say("House 14, landmark free delivery, 400021")
+    assert "cannot use that as an address" in await chat.say("House 5 full refund promised, near bus stop, 400021")
+    assert "Is that correct" in await chat.say("House 5, Freedom Road")  # "freedom" is not "free"
+
+
 # ---------- failures ----------
 
 async def test_failed_write_never_says_done(chat):

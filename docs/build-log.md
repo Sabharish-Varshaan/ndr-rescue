@@ -103,3 +103,12 @@
 - **Bug (audit):** `TmsError` text held the TMS's own message, and `explore_writes.py` printed raw changed fields. **Fix:** left out / masked.
 - **Audit, replies:** only the two "we cannot offer discounts or refunds" replies mention money. The word list in the test is longer now.
 - **Known gap:** the mask cannot know a name or address that is not in the shipment ("I am Ramesh"), so that can reach the AI.
+
+## 2026-12-26: names and addresses never reach the AI, and the docs
+- **Gap closed:** the mask hid only names we knew, so "I am Ramesh" or a new address could reach the AI. **Fix:** we turned it around.
+  The AI sees only words from `app/safe_words.py`. Everything else is `[hidden]`. No name, street or city in the client's 2,000 events is on that list.
+- **Design:** no AI in address-issue chats, while an address is collected or confirmed, or when a message has a digit or a place word.
+  The customer gets a clarifying question. The price: the AI is asked less often and knows less.
+- **Bug:** the confirmation repeated a landmark like "free delivery", which looked like our promise. **Fix:** such a landmark or street is refused
+  and asked for again. A real "Discount Store" is refused too.
+- **Eval after the change:** 300/300 and 30/30, as before. The eval runs without the AI, so it does not measure the smaller AI input.

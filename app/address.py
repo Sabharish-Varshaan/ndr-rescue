@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from app.language import ascii_digits, normalize
+from app.language import ascii_digits, has_word, normalize
 
 PHONE = re.compile(r"(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{9}(?!\d)")
 PIN_WORD = r"(?:pin ?code|postal code|zip|pin|पिन ?कोड|पिन|பின் ?கோடு|பின்)"
@@ -36,6 +36,23 @@ INTRO_PREFIX = re.compile(
     r"(?:(?:address|one|pata|पता|முகவரி|landmark)(?: +(?:is|hai|है))? *[:\-]? *)?"
     r"(?:(?:it is|it's|its|is|please|deliver to|send to|change (?:it )?to|update (?:it )?to|correct it to|haan|yes|no|nahi|sorry)[ :,]+)*", re.I)
 FILLER_PART = re.compile(r"^(?:yes|haan|ji|ok|okay|please|thanks|thank you|sorry|hai|है|हाँ|pin|pincode|no|nahi|and|aur|bhai|sir|call(?: me)?|phone|mobile(?: no)?)?$", re.I)
+
+# Used only to decide that the AI may not see a message. Too many matches is fine: we then ask the customer.
+PLACE_WORDS = (
+    "near", "opposite", "opp", "behind", "beside", "next to", "road", "rd", "street", "lane", "nagar", "colony", "sector", "block", "tower",
+    "floor", "society", "apartments?", "building", "complex", "phase", "layout", "chowk", "marg", "mohalla", "village", "district", "landmark",
+    "station", "stop", "temple", "mandir", "masjid", "church", "school", "college", "hospital", "market", "mall", "bank", "atm", "park", "garden",
+    "house", "flat", "plot", "ga+li", "maka+n", "(?:ke|k) (?:paa?s|saa?mne|pee?che|piche)", "theru", "sa+lai", "vee?du", "veettu", "arugil", "koil", "kovil",
+    "ethiril", "pakkathula",
+    "रोड", "सड़क", "गली", "मार्ग", "नगर", "कॉलोनी", "कालोनी", "सेक्टर", "ब्लॉक", "मंजिल", "मकान", "फ्लैट", "मोहल्ला", "चौक", "गांव", "गाँव", "जिला",
+    "मंदिर", "मस्जिद", "स्कूल", "अस्पताल", "बाजार", "स्टेशन", "के (?:पास|सामने|पीछे|बगल|नजदीक)",
+    "தெரு", "சாலை", "ரோடு", "நகர்", "நகரில்", "காலனி", "கோவில்", "கோயில்", "பள்ளி", "மருத்துவமனை", "மாடி", "பிளாட்", "கிராமம்", "நிலையம்",
+    "அருகில்", "அருகே", "எதிரில்", "பின்னால்", "பக்கத்தில்", "பக்கத்துல")
+# We repeat the address in our confirmation, so these words would look like a promise from us.
+PROMISE_WORDS = (
+    "free", r"refund\w*", r"discount\w*", "cash ?back", "coupons?", "offers?", "money back", "compensation", "mu+ft", "chh?oo?t", "pais[ae] (?:wapas|vapas)",
+    "मुफ्त", "फ्री", "छूट", "रिफंड", "डिस्काउंट", "कैशबैक", "ऑफर", "पैसे वापस",
+    "இலவச", "தள்ளுபடி", "ரீஃபண்ட்", "டிஸ்கவுண்ட்", "கேஷ்பேக்", "பணம் திரும்ப")
 
 
 @dataclass
@@ -107,6 +124,18 @@ def looks_like_address(text, parts):
     text = normalize(text)
     return bool(ADDRESS_WORDS.search(text) or HOUSE.search(text) or parts.pincode
                 or (parts.line1 and (parts.landmark or parts.bad_pincode)))
+
+
+def may_hold_address(text):
+    """Wider than looks_like_address: any digit, place word or address part. Such a message never goes to the AI."""
+    parts = read_address(text)
+    text = normalize(text)
+    return bool(re.search(r"\d", text) or parts.found() or ADDRESS_WORDS.search(text) or has_word(text, PLACE_WORDS))
+
+
+def sounds_like_promise(text):
+    """True for a landmark like "free delivery" or "refund office"."""
+    return has_word(normalize(text or ""), PROMISE_WORDS)
 
 
 def plain_landmark(text):

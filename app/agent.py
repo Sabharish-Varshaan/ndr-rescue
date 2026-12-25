@@ -11,7 +11,7 @@ import logging
 from datetime import date, datetime, timezone
 
 from app import repository
-from app.address import plain_landmark
+from app.address import may_hold_address, plain_landmark, sounds_like_promise
 from app.language import detect_language, guess_language
 from app.models import ChatDraft, Conversation, TmsTenant, utcnow
 from app.replies import day_list, day_name, render, slot_name
@@ -119,7 +119,7 @@ class ChatAgent:
             conversation.language = detect_language(text, conversation.language)
             meaning = self._understand(turn, text)
             source = "rules"
-            if meaning.intent == "unsure" and draft.action != "address" and not conversation.human_takeover:
+            if meaning.intent == "unsure" and self._may_ask_ai(turn, text):
                 source = await self._ask_ai(turn, text, meaning)
             turn.log("DECISION", f"intent={meaning.intent} source={source} state={conversation.state}")
 
@@ -146,6 +146,12 @@ class ChatAgent:
             repository.add_message(turn.session, turn.conversation, "agent", text, f"template={name}")
         turn.session.commit()
         return [text for _, text in turn.replies]
+
+    @staticmethod
+    def _may_ask_ai(turn, text):
+        """The AI never sees a message that may hold an address. Without the AI, the customer gets a clarifying question."""
+        about_address = turn.draft.action == "address" or turn.shipment.reason_code == "ADDRESS_ISSUE"
+        return not (turn.conversation.human_takeover or about_address or may_hold_address(text))
 
     async def _ask_ai(self, turn, text, meaning):
         """Let the AI name the intent. Changes meaning.intent. Returns who decided, for the timeline."""
@@ -352,7 +358,11 @@ class ChatAgent:
         """Merge the address parts into the draft, check the pincode, then ask or confirm."""
         turn.conversation.state = "open"
         details = dict(turn.draft.details) if turn.draft.action == "address" else {}
+        refused = [name for name in ("line1", "landmark") if sounds_like_promise(getattr(parts, name))]
         details.update({name: value for name, value in (("line1", parts.line1), ("landmark", parts.landmark)) if value})
+        for name in refused:  # our confirmation repeats the address, so "free delivery" would look like our promise
+            details.pop(name)
+            turn.log("ADDRESS_REJECTED", f"{name} sounds like a promise")
         if parts.bad_pincode or parts.pincode:
             details.pop("pincode", None)  # the old one is replaced, even when the new one is wrong
         turn.set_draft("address", details)
@@ -378,7 +388,7 @@ class ChatAgent:
 
         missing = self._missing_address_part(turn.draft)
         if missing:
-            turn.say(f"ask_{missing}")
+            turn.say(f"bad_{missing}" if missing in refused else f"ask_{missing}")
         else:
             self._confirm(turn, "address", details)
 

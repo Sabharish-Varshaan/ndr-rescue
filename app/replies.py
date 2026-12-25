@@ -79,6 +79,16 @@ _TEMPLATES = {
         "Apna 6 digit ka pincode bhejiye.",
         "अपना 6 अंकों का पिनकोड भेजिए।",
         "உங்கள் 6 இலக்க பின்கோடை அனுப்புங்கள்."),
+    "bad_line1": (
+        "Sorry, I cannot use that as an address. Please send only your house or flat number and the street name.",
+        "Maaf kijiye, main ise address mein nahi likh sakta. Sirf ghar ya flat number aur street ka naam bhejiye.",
+        "माफ़ कीजिए, मैं इसे पते में नहीं लिख सकता। सिर्फ़ मकान या फ्लैट नंबर और गली का नाम भेजिए।",
+        "மன்னிக்கவும், இதை முகவரியாக எழுத முடியாது. வீட்டு எண் மற்றும் தெரு பெயரை மட்டும் அனுப்புங்கள்."),
+    "bad_landmark": (
+        "Sorry, I cannot use that as a landmark. Please send a place near your house, like a shop or a temple.",
+        "Maaf kijiye, main ise landmark nahi likh sakta. Ghar ke paas ki koi jagah bhejiye, jaise dukaan ya mandir.",
+        "माफ़ कीजिए, मैं इसे लैंडमार्क नहीं लिख सकता। घर के पास की कोई जगह भेजिए, जैसे दुकान या मंदिर।",
+        "மன்னிக்கவும், இதை அடையாளமாக எழுத முடியாது. வீட்டின் அருகிலுள்ள கடை அல்லது கோவில் போன்ற ஒரு இடத்தை அனுப்புங்கள்."),
     "bad_pincode": (
         "That pincode does not look right. Please send the 6-digit pincode again.",
         "Yeh pincode sahi nahi lag raha. 6 digit ka pincode dobara bhejiye.",
