@@ -36,10 +36,13 @@ async def poll_tenant(session_factory, client, tenant_id, per_page=100, page_del
     return new_count
 
 
-async def poll_once(session_factory, clients, per_page=100, page_delay=4.0, sleep=asyncio.sleep):
-    """Poll every tenant once. One tenant failing does not stop the others."""
+async def poll_once(session_factory, clients, per_page=100, page_delay=4.0, sleep=asyncio.sleep, only_tenant_id=None):
+    """Poll every tenant once (or only one). One tenant failing does not stop the others."""
     with session_factory() as session:
-        tenants = list(session.scalars(select(TmsTenant)))
+        query = select(TmsTenant)
+        if only_tenant_id is not None:
+            query = query.where(TmsTenant.id == only_tenant_id)
+        tenants = list(session.scalars(query))
     total = 0
     for tenant in tenants:
         try:
@@ -50,11 +53,13 @@ async def poll_once(session_factory, clients, per_page=100, page_delay=4.0, slee
     return total
 
 
-async def run_poller(session_factory, clients, settings):
-    """Poll forever, every poll_interval_seconds. Stopped by cancelling the task."""
+async def run_poller(session_factory, clients, settings, tenant_id):
+    """Poll our own tenant forever, every poll_interval_seconds. Stopped by cancelling the task.
+    Eval tenants are not polled: that would use up the rate limit their chats need."""
     while True:
         try:
-            await poll_once(session_factory, clients, settings.poll_per_page, settings.poll_page_delay_seconds)
+            await poll_once(session_factory, clients, settings.poll_per_page, settings.poll_page_delay_seconds,
+                            only_tenant_id=tenant_id)
         except Exception:
             logger.exception("poller crashed; will try again next round")
         await asyncio.sleep(settings.poll_interval_seconds)

@@ -20,6 +20,10 @@ class Settings:
     poll_interval_seconds: float
     poll_page_delay_seconds: float
     poll_per_page: int
+    eval_enabled: bool = False
+    llm_api_key: str = ""     # empty = no AI fallback
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-120b"
 
     def __repr__(self):
         # Never show secrets if settings get printed.
@@ -41,4 +45,8 @@ def load_settings():
         # 4 s between pages = at most 15 poller calls a minute, leaving 13 of 28 for customer replies.
         poll_page_delay_seconds=float(os.getenv("POLL_PAGE_DELAY_SECONDS", "4")),
         poll_per_page=int(os.getenv("POLL_PER_PAGE", "100")),
+        eval_enabled=_bool(os.getenv("EVAL_ENABLED", "false")),
+        llm_api_key=os.getenv("LLM_API_KEY", ""),
+        llm_base_url=os.getenv("LLM_BASE_URL") or Settings.llm_base_url,
+        llm_model=os.getenv("LLM_MODEL") or Settings.llm_model,
     )

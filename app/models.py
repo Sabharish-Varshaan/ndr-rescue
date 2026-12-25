@@ -64,6 +64,19 @@ class Conversation(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ChatDraft(Base):
+    """What we are agreeing with the customer right now. One row per conversation.
+    A separate table, because create_all adds new tables but never new columns to an old one."""
+    __tablename__ = "chat_drafts"
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
+    action: Mapped[str | None] = mapped_column(String(30))  # reattempt / address / prepaid / rto
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    misses: Mapped[int] = mapped_column(Integer, default=0)  # messages in a row we did not understand
+    needs_desk: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Eval chats check STOP per shipment, because all sandbox test NDRs share one phone number.
+    stop_per_shipment: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class Message(Base):
     __tablename__ = "messages"
     __table_args__ = (CheckConstraint("sender IN ('customer', 'agent', 'human')", name="ck_message_sender"),)

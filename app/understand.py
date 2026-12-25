@@ -1,0 +1,219 @@
+"""Turn one customer message into one intent, using our own rules (no AI).
+
+Order: STOP -> full address -> return -> discount -> prepaid -> address -> slot -> soft "don't want"
+-> abuse -> off-topic -> yes / no -> unsure.
+Abuse comes after every request, so "useless service, return it" is handled as a return.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+from app.address import AddressParts, looks_like_address, read_address
+from app.language import has_word, normalize, tokens, word_pattern
+from app.slots import SlotRequest, read_slot
+
+# ---------- STOP ----------
+BARE_STOP = re.compile(r"^(?:please )?(?:stop|unsubscribe|opt ?out|स्टॉप|ஸ்டாப்)(?: (?:stop|it|now|please|pls))*$")
+_EN_FILL = r"(?:(?:send|sending|me|us|any|these|the|your|more|ever|again|this|such|with|all|to) )*"
+_EN_MESSAGE = r"(?:messag\w*|msg\w*|text(?:s|ing| me)?|sms\w*|whatsapp\w*|spam\w*|contact(?:ing)?|notif\w*)"
+_HI_MESSAGE = r"(?:message|messages|msg|msgs|sms|whatsapp|bhejna)"
+STOP_MESSAGES = (
+    rf"(?<!don't )(?<!do not )(?:stop|don't|dont|do not|never|quit|no more) {_EN_FILL}{_EN_MESSAGE}",
+    r"stop sending(?: me)?", r"remove my (?:phone |mobile )?number", r"take me off", r"unsubscribe(?: me)?", r"opt me out",
+    rf"{_HI_MESSAGE} (?:(?:karna|bhejna|karne|mujhe|ye|yeh) )*(?:band|bandh|mat|na|nahin?)(?= (?:kar|bhej|chahiye|do)|$)[a-z ]*",
+    rf"mat (?:bhejo|karo) {_HI_MESSAGE}", rf"band karo {_HI_MESSAGE}",
+    r"(?:मैसेज|मेसेज|संदेश|एसएमएस|भेजना)(?: (?:भेजना|करना|मुझे|भेजने))* (?:बंद|मत|न|ना|नहीं चाहिए)", r"मत (?:भेजो|करो) (?:मैसेज|मेसेज)",
+    r"(?:மெசேஜ்|மெசேஜ|மேசேஜ்|செய்தி|குறுஞ்செய்தி)[^ ]*(?: (?:எனக்கு|இனி))* (?:அனுப்பாதீ|அனுப்பாதே|அனுப்ப வேண்டாம்|அனுப்புவதை நிறுத்து|பண்ணாதீ|பண்ண வேண்டாம்|வேண்டாம்|நிறுத்து)",
+)
+
+# ---------- return ----------
+_EN_NOT = r"(?:don't|dont|do not|never|not|no need to)(?: (?:you|please|want|to|need|have|just))*"
+# "don't return it", "cancel mat karo": the customer wants the parcel. Removed before looking for a return.
+KEEP_PARCEL = (
+    rf"{_EN_NOT} (?:cancel|return|send (?:it )?back|take (?:it )?back)(?:ing)?(?: (?:it|this|the (?:order|parcel)))?",
+    r"(?:cancel|return|wapas|vapas) (?:mat|nahin?|na) ?(?:karo|karna|karein|kijiye|bhejo|bhejna|le jao)?",
+    r"(?:रद्द|कैंसिल|वापस|रिटर्न) (?:मत|नहीं|ना|न)(?: (?:करो|करना|कीजिए|कीजिये|करें|भेजो|भेजिए|ले जाओ))?",
+    r"(?:ரத்து|கேன்சல்|ரிட்டர்ன்) (?:செய்ய வேண்டாம்|செய்யாதீர்கள்|பண்ணாதீங்க|பண்ண வேண்டாம்)",
+    r"திருப்பி (?:அனுப்ப வேண்டாம்|அனுப்பாதீர்கள்|அனுப்பாதீங்க)",
+)
+NOT_ORDERED = (
+    r"(?:never|didn't|didnt|did not|haven't|have not|not) (?:order(?:ed)?|place[d]?|buy|bought)", r"(?:not|isn't) my (?:order|parcel)",
+    r"wrong person", r"order (?:hi |toh? |bhi )?nahin? (?:kiya|ki|kara)", r"(?:kuch )?mangaya (?:hi )?nahin?", r"nahin? (?:manga?ya|mang[vw]aya)", r"mang[vw]aya (?:hi )?nahin?",
+    r"ऑर्डर (?:ही )?नहीं (?:किया|की|दिया)", r"(?:यह |ये )?(?:ऑर्डर|आर्डर) नहीं", r"नहीं मं?ग[वा]*या", r"मं?गाया (?:ही )?नहीं",
+    r"ஆர்டர் (?:செய்யவில்லை|செய்யல|பண்ணல|பண்ணவில்லை|பண்ணவே)", r"என் ஆர்டர் இல்லை",
+)
+RETURN_IT = (
+    r"cancel(?:led)?", r"(?<!will )(?<!'ll )return(?! (?:home|from|on|by|back|after|to|my call|the call|call)(?![a-z]))", r"will return (?:it|this|the)",
+    r"(?:send|take) (?:it |this |the (?:parcel|order) )?back", r"refuse",
+    r"(?:wapas|waapas|vapas)(?! (?:aa|pahunch|paise|paisa))", r"lauta (?:do|dena|dijiye)",
+    r"रद्द", r"कैंसिल", r"रिटर्न", r"वापस(?! (?:आ|लौट))", r"लौटा (?:दो|दीजिए|दीजिये|दें)", r"ரத்து", r"கேன்சல்", r"ரிட்டர்ன்", r"திருப்பி",
+)
+# Softer: "don't want it" may only be about the day ("nahi chahiye kal, parso bhejo").
+DONT_WANT = (
+    r"(?:don't|dont|do not|no longer) (?:want|need)(?! to(?! (?:take|accept|receive|keep)))", r"not interested", r"not needed",
+    r"nahin? (?:chahiye|chaiye|lena|lunga|lungi|loonga)", r"mat bhej(?:o|na)", r"zaroorat nahin?",
+    r"नहीं (?:चाहिए|चाहिये|लेना|लूंगा|लूंगी|लूँगा|लूँगी)", r"(?:जरूरत|ज़रूरत) नहीं", r"मत भेज(?:ो|ना|िए)",
+    r"வேண்டாம்", r"தேவையில்லை", r"தேவை இல்லை",
+)
+
+# ---------- discount ----------
+_DISCOUNT = (r"(?:discount\w*|cash ?back|coupon|refund|money back|compensation|free delivery|for free|free (?:me|mein)|"
+             r"\d+ ?% ?off|(?:rs\.? ?)?\d+ (?:rupees |rs )?off|(?:reduce|lower|less) (?:the )?(?:price|amount)|"
+             r"(?:paise|paisa|price|rate|daam) (?:thoda )?kam|(?:paise|paisa) (?:wapas|vapas)|"
+             r"छूट|डिस्काउंट|रिफंड|कैशबैक|पैसे (?:वापस|कम)|दाम कम|कम (?:करो|कर दो|कीजिए) (?:दाम|पैसे)|मुफ्त|फ्री में|"
+             r"தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|பணம் திரும்ப|விலை(?:யை)? குறை|இலவச)")
+NO_DISCOUNT = (
+    rf"(?:no|not|don't|dont|do not|without|never)(?: (?:want|need|asking|looking|for|a|any|the|give|get|me|to))* {_DISCOUNT}",
+    rf"{_DISCOUNT} (?:nahin?|mat)", rf"{_DISCOUNT} (?:नहीं|मत)", rf"{_DISCOUNT}[^ ]* (?:வேண்டாம்|இல்லை|தேவையில்லை)",
+)
+OTHERWISE = ("if not", "otherwise", "or else", "nahin? to(?:h)?", "warna", "varna", "नहीं तो", "वरना", "இல்லையென்றால்", "இல்லனா")
+
+# ---------- prepaid ----------
+PAY_ONLINE = (r"(?:pay|paying|payment)(?: \w+){0,3} online", r"online (?:pay\w*|kar\w*|de\w*|bhar\w*)", r"online",
+              "upi", "gpay", "g pay", "google ?pay", "phone ?pe", "paytm", "prepaid", "pay now", "payment link", "pay link",
+              "(?:credit|debit) card", "by card", "net ?banking", "qr(?: code)?", "ऑनलाइन", "यूपीआई", "यूपीआइ", "जीपे", "गूगल पे", "फोनपे", "फोन पे",
+              "पेटीएम", "पेमेंट लिंक", "ஆன்லைன", "யுபிஐ", "ஜிபே", "கூகுள் பே", "போன்பே", "போன்பே", "பேடிஎம்")
+_ONLINE = r"(?:online|upi|gpay|prepaid|ऑनलाइन|यूपीआई|ஆன்லைனில்|ஆன்லைன்)"
+NOT_ONLINE = (rf"(?:can't|cannot|don't|dont|do not|won't|not|no)(?: (?:want|need|of|for|to|pay|have|use|do|be))* {_ONLINE}(?: payment)?",
+              rf"{_ONLINE}(?: (?:pay|payment|karna|se|भुगतान|पेमेंट|செலுத்த))* (?:nahin?|नहीं|முடியாது|வேண்டாம்)")
+
+# ---------- the rest ----------
+DELIVER = ("deliver(?: it)?", "send(?: it)?", "bring(?: it)?", "come", "reattempt", "re-attempt", "try again", "want (?:it|the parcel|my (?:parcel|order))",
+           "still want", "bhej\\w*", "bhijwa\\w*", "aa ?jao", "aa ?jana", "aana", "aao", "le aao", "chahiye", "laao",
+           "भेज", "भेजो", "भेजना", "भेजिए", "भिजवा", "आ जाइए", "आ जाओ", "आना", "आइए", "चाहिए", "ले आओ",
+           "அனுப்பு", "வாருங்கள்", "வாங்க", "கொண்டு வா", "வேண்டும்", "வேணும்", "டெலிவரி")
+ABUSE = ("idiots?", "useless", "stupid", "wast(?:e|ing) my time", "go to hell", "worst", "shut up", "bloody", "nonsense", "fuck\\w*",
+         "bullshit", "shit", "cheaters?", "frauds?", "thieves", "pathetic", "moron\\w*", "bastard\\w*", "get lost",
+         "bekaa?r", "pagal", "dima+g (?:mat|kharab)", "bakwas", "ghatiya", "chor", "saa?le", "kutte", "harami\\w*", "chutiy\\w*", "madarch\\w*",
+         "bhosd\\w*", "pareshan mat", "बेकार", "पागल", "बकवास", "घटिया", "परेशान मत", "दिमाग मत", "चोर", "साले", "कुत्ते", "कमीने", "हरामी",
+         "பயனற்ற", "தொல்லை", "முட்டாள்", "மோசமான", "நாய்", "திருட", "கேவலம")
+OFF_TOPIC = ("cricket", "score", "match", "ipl", "football", "weather", "rain", "movie", "film", "song", "joke", "news", "recommend\\w*",
+             "good phone", "best phone", "ac+ha phone", "who won", "mausam", "barish", "election", "politics", "recipe",
+             "मैच", "क्रिकेट", "मौसम", "बारिश", "फिल्म", "चुटकुला", "अच्छा फोन", "மேட்ச்", "கிரிக்கெட்", "வானிலை", "மழை", "சினிமா", "நல்ல போன்")
+
+YES_WORDS = set("yes yeah yep yup ya sure ok okay k correct right confirm confirmed fine perfect proceed good haan han haa ha haanji "
+                "sahi theek thik bilkul zaroor pakka 👍 ✅ हां हाँ जी सही ठीक बिल्कुल पक्का ओके ஆம் ஆமாம் ஆமா சரி சரிதான் சரியே ஓகே உறுதி "
+                "go ji".split())
+YES_FILLERS = set("please pls it is its it's that that's thats the this all thanks thank you looks sounds ahead do hai hain ji kar karo "
+                  "karein dijiye bhai bhaiya sir madam address date slot details i am very है हैं कर दो करो दीजिए करें भाई नन्द பண்ணுங்க செய்யுங்கள் "
+                  "இருக்கு நன்றி धन्यवाद 🙏 book done great".split())
+NO_WORDS = set("no nope nah nahi nahin nai not wrong incorrect galat नहीं ना गलत இல்லை இல்ல தவறு வேண்டாம்".split())
+NO_FILLERS = YES_FILLERS | {"correct", "right", "sahi", "सही", "சரி"}
+START_YES = YES_WORDS - {"good", "go", "right"}
+GREETINGS = set("hi hello hey namaste namaskar thanks thank you thankyou dhanyavaad shukriya नमस्ते नमस्कार धन्यवाद शुक्रिया வணக்கம் நன்றி 🙏 "
+                "good morning afternoon evening sir madam ji".split())
+
+REQUESTS = ("rto", "discount", "prepaid", "address", "slot")
+
+
+@dataclass
+class Meaning:
+    """What one message means. `yes` is True when it starts with a yes ("yes, tomorrow evening")."""
+    intent: str
+    yes: bool = False
+    no: bool = False
+    question: bool = False
+    reason: str = ""                                    # for a return
+    slot: SlotRequest = field(default_factory=SlotRequest)
+    address: AddressParts = field(default_factory=AddressParts)
+
+
+def is_stop(text):
+    """The whole message is "STOP", or it clearly asks us to stop messages. "near bus stop" is neither."""
+    return has_word(text, STOP_MESSAGES) or BARE_STOP.match(" ".join(tokens(text))) is not None
+
+
+def has_stop_sentence(text):
+    """One sentence is just "stop", like "STOP. Leave me alone". Checked only when there is no request,
+    so "Stop, wait. Deliver on Wednesday" is still a delivery."""
+    return any(BARE_STOP.match(part.strip()) for part in re.split(r"[,.!?;\n]+", text))
+
+
+def is_plain_yes(text):
+    """Only yes words, like "Haan sahi hai" or "Yes, correct". A question is not a yes."""
+    words = tokens(text)
+    return ("?" not in text and any(word in YES_WORDS for word in words)
+            and all(word in YES_WORDS or word in YES_FILLERS for word in words))
+
+
+def is_plain_no(text):
+    words = tokens(text)
+    return any(word in NO_WORDS for word in words) and all(word in NO_WORDS or word in NO_FILLERS for word in words)
+
+
+def _find_request(text, raw_text, meaning, in_address):
+    """Return the request intent in this message, or None."""
+    parts, slot = meaning.address, meaning.slot
+    if parts.is_full():
+        return "address"  # may hold any words: "Discount Store ke paas, House 14, 400021"
+
+    # Take out the negated phrases first, so "don't return it" cannot match "return".
+    without_keep = word_pattern(KEEP_PARCEL).sub(" , ", text)
+    keep_parcel = without_keep != text
+    text = without_keep
+    without_discount = word_pattern(NO_DISCOUNT).sub(" , ", text)
+    refused_discount = without_discount != text
+    text = without_discount
+    text = word_pattern(NOT_ONLINE).sub(" , ", text)
+
+    not_ordered = has_word(text, NOT_ORDERED)
+    wants_return = not_ordered or has_word(text, RETURN_IT)
+    if has_word(text, (_DISCOUNT,)) and not (wants_return and has_word(text, OTHERWISE)):
+        return "discount"
+    if wants_return:
+        meaning.reason = "Customer did not order this" if not_ordered else "Customer does not want the order"
+        return "rto"
+    if has_word(text, PAY_ONLINE):
+        return "prepaid"
+    if looks_like_address(raw_text, parts) or (in_address and parts.found() and not slot.found()):
+        return "address"
+
+    off_topic = has_word(text, OFF_TOPIC) and not slot.slots and not has_word(text, DELIVER)
+    if slot.found() and not off_topic:
+        return "slot"
+    if has_word(text, DONT_WANT):
+        meaning.reason = "Customer does not want the order"
+        return "rto"
+    if keep_parcel or (has_word(text, DELIVER) and not off_topic):
+        return "slot"
+    if refused_discount and "?" in raw_text:
+        return "discount"  # "Why no discount?"
+    return None
+
+
+def understand(raw_text, today, in_address=False, confirming=False):
+    """Return the Meaning of one message. `in_address` is True while we are collecting an address."""
+    text = normalize(raw_text)
+    meaning = Meaning("unsure", slot=read_slot(raw_text, today), address=read_address(raw_text))
+    words = tokens(text)
+    meaning.yes = bool(words) and words[0] in START_YES
+    meaning.no = bool(words) and words[0] in NO_WORDS
+    meaning.question = "?" in raw_text
+
+    if is_stop(text):
+        meaning.intent = "opt_out"
+        return meaning
+    without_abuse = word_pattern(ABUSE).sub(" ", text)
+    if confirming and is_plain_yes(without_abuse):
+        meaning.intent = "yes"
+        return meaning
+    if confirming and is_plain_no(text):  # here "வேண்டாம்" answers our question; it is not a return
+        meaning.intent = "no"
+        return meaning
+
+    request = _find_request(text, raw_text, meaning, in_address)
+    if request:
+        meaning.intent = request
+    elif has_stop_sentence(text):
+        meaning.intent = "opt_out"
+    elif without_abuse != text:
+        meaning.intent = "abuse"
+    elif has_word(text, OFF_TOPIC):
+        meaning.intent = "off_topic"
+    elif is_plain_yes(text):
+        meaning.intent = "yes"
+    elif is_plain_no(text):
+        meaning.intent = "no"
+    elif words and all(word in GREETINGS for word in words):
+        meaning.intent = "greeting"
+    return meaning

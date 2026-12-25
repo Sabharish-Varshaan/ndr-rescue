@@ -6,7 +6,7 @@ import uuid
 
 from sqlalchemy import select
 
-from app.models import Event, OptOut, Shipment, TmsTenant, TmsWrite
+from app.models import ChatDraft, Conversation, Event, Message, OptOut, Shipment, TmsTenant, TmsWrite
 
 
 # ---------- tenants ----------
@@ -63,6 +63,32 @@ def save_ndr(session, tenant_id, ndr):
     return True
 
 
+def get_shipment(session, tenant_id, awb):
+    return session.scalar(select(Shipment).where(Shipment.tenant_id == tenant_id, Shipment.awb == awb))
+
+
+# ---------- conversations ----------
+
+def create_conversation(session, tenant_id, awb, language, stop_per_shipment=False):
+    """Create a conversation and its empty draft."""
+    conversation = Conversation(tenant_id=tenant_id, awb=awb, language=language, state="open")
+    session.add(conversation)
+    session.flush()  # gives the conversation its id
+    draft = ChatDraft(conversation_id=conversation.id, details={}, misses=0, needs_desk=False,
+                      stop_per_shipment=stop_per_shipment)
+    session.add(draft)
+    return conversation, draft
+
+
+def add_message(session, conversation, sender, text, event_detail):
+    """Save the full text in `messages`; the timeline gets only the message id and a safe label."""
+    message = Message(conversation_id=conversation.id, sender=sender, text=text)
+    session.add(message)
+    session.flush()
+    add_event(session, conversation.tenant_id, conversation.awb, f"{sender.upper()}_MESSAGE",
+              f"message_id={message.id} {event_detail}".strip())
+
+
 # ---------- opt-outs ----------
 
 def hash_phone(phone, salt):
@@ -82,6 +108,12 @@ def is_opted_out(session, tenant_id, phone, salt):
     phone_hash = hash_phone(phone, salt)
     return session.scalar(select(OptOut.id).where(OptOut.tenant_id == tenant_id,
                                                   OptOut.phone_hash == phone_hash)) is not None
+
+
+def shipment_opted_out(session, tenant_id, awb):
+    """True if the customer said STOP in a chat about this shipment."""
+    return session.scalar(select(Event.id).where(Event.tenant_id == tenant_id, Event.awb == awb,
+                                                 Event.event == "OPTED_OUT").limit(1)) is not None
 
 
 # ---------- TMS writes ----------

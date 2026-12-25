@@ -56,3 +56,14 @@ async def test_same_awb_for_two_tenants_is_two_shipments(session_factory):
     keys = {r.headers["Authorization"] for r in fake.requests}
     assert keys == {"Bearer key-A", "Bearer key-B"}
     await clients.close_all()
+
+
+async def test_only_our_own_tenant_is_polled(session_factory):
+    fake = FakeTms()
+    with session_factory() as session:
+        own = repository.get_or_create_tenant(session, "own-key")
+        repository.get_or_create_tenant(session, "eval-key")
+    clients = TenantClients("https://tms.test", **fake_client_kwargs(fake))
+    await poll_once(session_factory, clients, per_page=10, sleep=no_sleep, only_tenant_id=own.id)
+    assert {r.headers["Authorization"] for r in fake.requests} == {"Bearer own-key"}
+    await clients.close_all()

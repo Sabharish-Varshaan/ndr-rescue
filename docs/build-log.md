@@ -42,3 +42,23 @@
   and `postgresql://` become `postgresql+psycopg://`. Without this, SQLAlchemy looks for psycopg2, which we don't install.
 - Added `pool_pre_ping=True`: Postgres closes idle connections, and without it the first request after a quiet spell fails.
 - **Bug (mine):** an earlier `.gitignore` append was glued to the `CLAUDE.MD` line. Removed `CLAUDE.MD` and tidied it.
+
+## 2026-12-25: the chat agent
+- **Finding:** all sandbox test NDRs share one phone number. Our STOP list works by phone, so one STOP test would
+  have silenced every later test chat. **Fix:** chats opened by the eval endpoint check STOP per shipment.
+- **Finding:** the poller polled every saved tenant, so eval keys (2,000 NDRs each) would lose their rate limit to polling.
+  **Fix:** `run_poller` polls only our own `TMS_API_KEY` tenant.
+- **Bug:** "I have no cash today, come tomorrow" gave two days, and "this evening" gave no day. Both were regex
+  look-aheads that did not fit the space after the word. **Fix:** moved the space inside the look-ahead.
+- **Bug:** the Hindi full stop "।" lies inside the Hindi letter range, so "नहीं चाहिए।" did not match "नहीं चाहिए".
+  **Fix:** `normalize` turns it into ".".
+- **Bug:** "Stop, wait. Deliver on Wednesday" opted the customer out. **Fix:** a sentence that is only "stop" counts
+  as an opt-out only when the message holds no request.
+- **Bug:** "Please return my call" was a parcel return, and "no need of online payment" switched to prepaid.
+  **Fix:** "return my call" is excluded, and "no need of" is a negation.
+- **Bug:** "ye maine nahi mangwaya", "कुछ कम करो दाम" and "மெசேஜ் பண்ணாதீங்க" were not understood. **Fix:** added the words.
+- **Bug (found on the live sandbox):** "Paytm chalega?" got an English reply. **Fix:** added "chalega" to the Hinglish words.
+- **Note on scores:** the 300 samples and our 30 new phrasings both passed on the first run. But the rules and the 30
+  phrasings have the same author, so that score is generous. A second batch of 64 harder messages scored 58/64 (91%)
+  before fixes. That is the better guess for new customers. We also checked that the eval can fail: with wrong gold
+  answers, 0 of 300 pass.

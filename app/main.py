@@ -14,13 +14,17 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app import repository
+from app import eval_api, repository
+from app.agent import ChatAgent
+from app.ai_fallback import AiFallback
 from app.db import init_db, make_engine, make_session_factory
 from app.poller import run_poller
 from app.settings import load_settings
 from app.tenants import TenantClients
 
 logger = logging.getLogger(__name__)
+# At INFO, httpx logs full URLs, and ours contain pincodes.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def check_single_process():
@@ -37,25 +41,33 @@ async def lifespan(app):
     session_factory = make_session_factory(engine)
     clients = TenantClients(settings.tms_base_url)
 
+    own_tenant_id = None
     if settings.tms_api_key:  # the default tenant, from our own .env
         with session_factory() as session:
-            repository.get_or_create_tenant(session, settings.tms_api_key)
+            own_tenant_id = repository.get_or_create_tenant(session, settings.tms_api_key).id
+    ai = AiFallback(settings.llm_api_key, settings.llm_base_url, settings.llm_model) if settings.llm_api_key else None
 
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.clients = clients
+    app.state.agent = ChatAgent(session_factory, clients, settings.phone_hash_salt, ai)
 
-    poller = asyncio.create_task(run_poller(session_factory, clients, settings)) if settings.poll_enabled else None
+    poller = None
+    if settings.poll_enabled and own_tenant_id is not None:
+        poller = asyncio.create_task(run_poller(session_factory, clients, settings, own_tenant_id))
     yield
     if poller:
         poller.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await poller
+    if ai:
+        await ai.close()
     await clients.close_all()
     engine.dispose()
 
 
 app = FastAPI(title="NDR Rescue", lifespan=lifespan)
+app.include_router(eval_api.router)
 
 
 @app.get("/health")

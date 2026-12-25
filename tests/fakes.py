@@ -19,6 +19,7 @@ class FakeTms:
         self.script = list(script or [])
         self.default = default
         self.requests = []
+        self.unserviceable = set()  # pincodes the TMS does not serve
         self.saved_writes = {}  # idempotency key -> response body
         self.shipments = {"AWB1": self._new_shipment("AWB1")}
         self.ndrs = [{"ndr_id": f"N{i}", "awb": f"AWB{i}", "customer": {"phone": PHONE},
@@ -62,7 +63,9 @@ class FakeTms:
             next_page = page + 1 if page * per_page < len(self.ndrs) else None
             return httpx.Response(200, json={"data": data, "page": page, "next_page": next_page})
         if request.method == "GET" and path.startswith("/v1/pincodes/"):
-            return httpx.Response(200, json={"pincode": path.split("/")[-1], "valid": True, "serviceable": True})
+            pincode = path.split("/")[-1]
+            return httpx.Response(200, json={"pincode": pincode, "valid": True,
+                                             "serviceable": pincode not in self.unserviceable})
         match = re.fullmatch(r"/v1/shipments/(\w+)(?:/([\w-]+))?", path)
         awb, action = match.group(1), match.group(2)
         shipment = self.shipments.setdefault(awb, self._new_shipment(awb))
