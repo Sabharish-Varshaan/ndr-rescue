@@ -28,6 +28,8 @@ class Settings:
     console_password: str = ""
     session_secret: str = ""    # signs the login cookie
     demo_limit_per_hour: int = 20
+    demo_messages_per_chat: int = 40
+    demo_messages_per_visitor: int = 60  # per hour, over all demo chats of one address
     outreach_limit: int = 50    # how many old backlog NDRs we open chats for, in total
     reminder_after_minutes: float = 120
 
@@ -59,6 +61,8 @@ def load_settings():
         console_password=os.getenv("CONSOLE_PASSWORD", ""),
         session_secret=os.getenv("SESSION_SECRET", ""),
         demo_limit_per_hour=int(os.getenv("DEMO_LIMIT_PER_HOUR", "20")),
+        demo_messages_per_chat=int(os.getenv("DEMO_MESSAGES_PER_CHAT", "40")),
+        demo_messages_per_visitor=int(os.getenv("DEMO_MESSAGES_PER_VISITOR", "60")),
         outreach_limit=int(os.getenv("OUTREACH_LIMIT", "50")),
         reminder_after_minutes=float(os.getenv("REMINDER_AFTER_MINUTES", "120")),
     )

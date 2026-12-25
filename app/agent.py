@@ -102,18 +102,22 @@ class ChatAgent:
                 client = self._clients.get(session.get(TmsTenant, conversation.tenant_id))
                 yield Turn(session, conversation, draft, shipment, client, self._clock())
 
-    async def handle_message(self, conversation_id, text):
-        """Handle one customer message. Returns the messages to send, after any TMS write has finished."""
+    async def handle_message(self, conversation_id, text, max_messages=None):
+        """Handle one customer message. Returns the messages to send, after any TMS write has finished.
+        Returns None if the chat already has `max_messages` customer messages. STOP still works then."""
         async with self.open_turn(conversation_id) as turn:
             conversation, draft = turn.conversation, turn.draft
+            if (max_messages is not None
+                    and repository.count_customer_messages(turn.session, conversation_id) >= max_messages
+                    and (self.is_blocked(turn) or self._understand(turn, text).intent != "opt_out")):
+                return None  # not saved and not answered
             repository.add_message(turn.session, conversation, "customer", text, "")
             turn.session.commit()  # saved even if something below fails
             if self.is_blocked(turn):
                 return []
 
             conversation.language = detect_language(text, conversation.language)
-            meaning = understand(text, today_ist(turn.now), in_address=draft.action == "address",
-                                 confirming=conversation.state == "confirming")
+            meaning = self._understand(turn, text)
             source = "rules"
             if meaning.intent == "unsure" and draft.action != "address" and not conversation.human_takeover:
                 source = await self._ask_ai(turn, text, meaning)
@@ -126,6 +130,11 @@ class ChatAgent:
             return self.finish(turn)
 
     # ---------- small helpers ----------
+
+    @staticmethod
+    def _understand(turn, text):
+        return understand(text, today_ist(turn.now), in_address=turn.draft.action == "address",
+                          confirming=turn.conversation.state == "confirming")
 
     def is_blocked(self, turn):
         """True if this customer said STOP before."""
@@ -239,7 +248,7 @@ class ChatAgent:
         """Repeat the question the customer still has to answer."""
         draft, reason = turn.draft, turn.shipment.reason_code
         if turn.conversation.state == "confirming":
-            self._say_confirm(turn)
+            self.say_confirm(turn)
         elif draft.action == "address":
             turn.say(f"ask_{self._missing_address_part(draft) or 'line1'}")
         elif draft.action == "reattempt":
@@ -257,7 +266,7 @@ class ChatAgent:
         """Say no. If we were waiting for a yes, keep the draft and ask for it again."""
         if turn.conversation.state == "confirming":
             turn.say("refuse_discount_short")
-            self._say_confirm(turn)
+            self.say_confirm(turn)
             return
         turn.conversation.state, turn.conversation.outcome = "open", "no_promise"
         turn.say("refuse_discount")
@@ -378,9 +387,9 @@ class ChatAgent:
     def _confirm(self, turn, action, details):
         turn.set_draft(action, details)
         turn.conversation.state = "confirming"
-        self._say_confirm(turn)
+        self.say_confirm(turn)
 
-    def _say_confirm(self, turn):
+    def say_confirm(self, turn):
         turn.say(f"confirm_{turn.draft.action}", **self._reply_values(turn, turn.draft.action, turn.draft.details))
 
     @staticmethod
@@ -414,6 +423,10 @@ class ChatAgent:
             turn.shipment.address_line1 = details["line1"]
             turn.shipment.landmark = details["landmark"]
             turn.shipment.pincode = details["pincode"]
+        self.say_done(turn, action, details)
+
+    def say_done(self, turn, action, details):
+        """Tell the customer a change is saved. Call it only after the TMS confirmed the change."""
         turn.say(f"done_{action}", **self._reply_values(turn, action, details))
 
     async def _write(self, turn, action, body):

@@ -88,3 +88,18 @@
 - **Design:** metrics read `tms_writes`, not `conversation.outcome`, because a later STOP overwrites the outcome.
 - **Design:** chats from before the `chat_info` table have no row there. Every query reads them as `eval`.
 - **Checked on Postgres too:** the tests use SQLite, so the pages, reminders and outreach were also run on a local Postgres.
+
+## 2026-12-26: limits, real visitor address, "check again" news, safety audit
+- **Bug risk:** login slowdown used the last `X-Forwarded-For` entry. Some Railway users see a second proxy there, and then
+  one person's wrong logins would lock out everyone. **Fix:** use `X-Real-IP`, which Railway documents as the visitor's address.
+- **Design:** demo chats allow 40 messages each and 60 per visitor per hour. STOP always works. Real customers are not
+  limited, because many of them share one mobile network address. Evals are not limited.
+- **Fix:** after "Check again" confirms a write, the customer gets the normal "Done!" message, unless they opted out.
+  They are not told about a day that has passed, or about a booking that a later return cancelled.
+- **Bug (audit):** phone numbers like "98.76.54.32.10" or with double spaces, and emails, reached the AI. **Fix:** wider mask.
+- **Bug (audit):** the web server's access log held the secret chat link. **Fix:** a log filter writes `/chat/***`.
+- **Bug (audit):** database errors were logged with their values (name, phone, key). **Fix:** `hide_parameters=True`.
+- **Bug (audit):** a 422 answer repeated the input, even an API key. **Fix:** our own handler names only the field and the reason.
+- **Bug (audit):** `TmsError` text held the TMS's own message, and `explore_writes.py` printed raw changed fields. **Fix:** left out / masked.
+- **Audit, replies:** only the two "we cannot offer discounts or refunds" replies mention money. The word list in the test is longer now.
+- **Known gap:** the mask cannot know a name or address that is not in the shipment ("I am Ramesh"), so that can reach the AI.

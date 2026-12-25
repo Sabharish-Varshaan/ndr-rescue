@@ -86,8 +86,28 @@ def test_repeated_wrong_logins_must_wait(open_app):
     for _ in range(auth.FREE_TRIES):
         assert client.post("/console/login", data=BAD).status_code == 401
     assert client.post("/console/login", data=GOOD).status_code == 429  # even the right password waits
-    elsewhere = {"X-Forwarded-For": "1.1.1.1, 2.2.2.2"}
+    elsewhere = {"X-Real-IP": "2.2.2.2"}
     assert client.post("/console/login", data=BAD, headers=elsewhere).status_code == 401
+
+
+def test_one_visitor_behind_the_proxy_does_not_lock_out_another(open_app):
+    client = open_app(**CONSOLE)
+
+    def login(data, visitor):  # same proxy address at the end of X-Forwarded-For for everyone
+        headers = {"X-Real-IP": visitor, "X-Forwarded-For": f"{visitor}, 100.64.0.2"}
+        return client.post("/console/login", data=data, headers=headers, follow_redirects=False).status_code
+
+    for _ in range(auth.FREE_TRIES):
+        login(BAD, "1.1.1.1")
+    assert login(GOOD, "1.1.1.1") == 429
+    assert login(GOOD, "2.2.2.2") == 303
+
+
+def test_a_made_up_forwarded_for_does_not_skip_the_wait(open_app):
+    client = open_app(**CONSOLE)
+    codes = [client.post("/console/login", data=BAD, headers={"X-Real-IP": "1.1.1.1", "X-Forwarded-For": f"9.9.9.{i}"})
+             .status_code for i in range(auth.FREE_TRIES + 1)]
+    assert codes[-1] == 429
 
 
 def test_waits_grow_and_end():

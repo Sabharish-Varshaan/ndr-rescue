@@ -191,6 +191,17 @@ _TEMPLATES = {
         "Maaf kijiye, hamara system abhi is badlav ko confirm nahi kar paya. Maine hamari team ko check karne ko kaha hai.",
         "माफ़ कीजिए, हमारा सिस्टम अभी इस बदलाव की पुष्टि नहीं कर पाया। मैंने हमारी टीम को जाँचने को कहा है।",
         "மன்னிக்கவும், எங்கள் சிஸ்டம் இந்த மாற்றத்தை இன்னும் உறுதி செய்யவில்லை. சரிபார்க்க எங்கள் குழுவிடம் சொல்லியுள்ளேன்."),
+    # ---------- demo chat limits (shown under the chat, not saved as messages) ----------
+    "limit_chat": (
+        "Thank you for trying the demo! This chat has reached its message limit. Please start a new demo chat. You can still send STOP.",
+        "Demo try karne ke liye dhanyavaad! Is chat ki message limit poori ho gayi hai. Kripya naya demo chat shuru karein. Aap STOP ab bhi bhej sakte hain.",
+        "डेमो आज़माने के लिए धन्यवाद! इस चैट की मैसेज सीमा पूरी हो गई है। कृपया नई डेमो चैट शुरू करें। आप STOP अब भी भेज सकते हैं।",
+        "டெமோவை முயற்சித்ததற்கு நன்றி! இந்த சாட்டின் மெசேஜ் வரம்பு முடிந்தது. புதிய டெமோ சாட்டைத் தொடங்குங்கள். STOP என இப்போதும் அனுப்பலாம்."),
+    "limit_visitor": (
+        "Thank you for trying the demo! You have sent many messages this hour. Please try again a little later. You can still send STOP.",
+        "Demo try karne ke liye dhanyavaad! Aapne is ghante mein kaafi messages bheje hain. Kripya thodi der baad koshish karein. Aap STOP ab bhi bhej sakte hain.",
+        "डेमो आज़माने के लिए धन्यवाद! आपने इस घंटे में काफ़ी मैसेज भेजे हैं। कृपया थोड़ी देर बाद कोशिश करें। आप STOP अब भी भेज सकते हैं।",
+        "டெமோவை முயற்சித்ததற்கு நன்றி! இந்த ஒரு மணி நேரத்தில் நிறைய மெசேஜ்கள் அனுப்பியுள்ளீர்கள். சிறிது நேரம் கழித்து முயற்சிக்கவும். STOP என இப்போதும் அனுப்பலாம்."),
     "opted_out": (
         "You will not get any more messages from us.",
         "Ab aapko hamari taraf se koi message nahi aayega.",

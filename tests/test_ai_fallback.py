@@ -64,3 +64,12 @@ async def test_without_ai_two_failures_go_to_the_desk(session_factory):
     assert "did not understand" in await chat.say("blorp")
     assert "asked our team" in await chat.say("blorp blorp")
     assert chat.row(ChatDraft).needs_desk
+
+
+@pytest.mark.parametrize("text", ["98  76  54  32  10", "98.76.54.32.10", "(987) 654-3210", "+91 98765-43210",
+                                  "९८७६५४३२१०", "kavya.rao@example.com"])
+def test_phone_and_email_are_masked_however_they_are_written(text):
+    masked = mask_text(f"call {text} please", SHIPMENT)
+    assert masked.startswith("call ") and masked.endswith(" please")
+    assert sum(letter.isdigit() for letter in masked) <= 2  # at most the 91 of +91
+    assert "example" not in masked

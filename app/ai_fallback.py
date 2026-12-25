@@ -34,14 +34,15 @@ Labels:
 
 
 def mask_text(text, shipment):
-    """Remove the customer's name, phone, address and pincode, and every number of 4 or more digits."""
-    text = ascii_digits(text)
+    """Remove the customer's name, phone, address and pincode, every email address, and every number of
+    4 or more digits, also when it is written like "98.76.54" or "(987) 654"."""
+    text = re.sub(r"\S+@\S+", "[email]", ascii_digits(text))
     known = [shipment.customer_name, shipment.address_line1, shipment.landmark, shipment.customer_phone, shipment.pincode]
     known += (shipment.customer_name or "").split()
     known += re.split(r"\s*,\s*", shipment.address_line1 or "")
     for value in sorted({v for v in known if v and len(v) > 1}, key=len, reverse=True):
         text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", "[hidden]", text, flags=re.IGNORECASE)
-    return re.sub(r"\d(?:[\s-]?\d){3,}", "[number]", text)
+    return re.sub(r"\d(?:[\s().+-]{0,3}\d){3,}", "[number]", text)
 
 
 class AiFallback:

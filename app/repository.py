@@ -5,7 +5,7 @@ import re
 import secrets
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.models import ChatDraft, ChatInfo, Conversation, Event, Message, OptOut, Shipment, TmsTenant, TmsWrite
@@ -105,6 +105,11 @@ def add_message(session, conversation, sender, text, event_detail):
     session.flush()
     add_event(session, conversation.tenant_id, conversation.awb, f"{sender.upper()}_MESSAGE",
               f"message_id={message.id} {event_detail}".strip())
+
+
+def count_customer_messages(session, conversation_id):
+    return session.scalar(select(func.count()).select_from(Message)
+                          .where(Message.conversation_id == conversation_id, Message.sender == "customer"))
 
 
 # ---------- opt-outs ----------

@@ -1,12 +1,13 @@
 """Takeover, human replies, hand back, and checking an unknown TMS write."""
 
 import asyncio
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
 from app import desk, repository
-from app.models import ChatDraft, Conversation, Event
+from app.models import ChatDraft, Conversation, Event, Message
 from tests.test_agent import Chat
 
 
@@ -132,3 +133,63 @@ async def test_an_old_booking_is_not_sent_after_a_later_return(session_factory):
     before = len(chat.fake.posts())
     assert "newer choice" in await desk.check_writes(chat.agent, chat.id)
     assert len(chat.fake.posts()) == before and the_write(chat).status == "failed"
+
+
+# ---------- telling the customer after "Check again" ----------
+
+def last_messages(chat, count=1):
+    with chat.session_factory() as session:
+        return [m.text for m in session.scalars(select(Message).order_by(Message.id))][-count:]
+
+
+@pytest.mark.parametrize("taken_over", [False, True])
+async def test_customer_is_told_once_in_their_language(session_factory, taken_over):
+    chat = await unknown_booking(session_factory)
+    if taken_over:
+        await desk.take_over(chat.agent, chat.id)
+    with session_factory() as session:
+        session.get(Conversation, chat.id).language = "hinglish"
+        session.commit()
+    assert "has been told" in await desk.check_writes(chat.agent, chat.id)
+    assert "Ho gaya!" in last_messages(chat)[0] and "Mangalvar 29 Dec" in last_messages(chat)[0]
+    await desk.check_writes(chat.agent, chat.id)
+    assert sum("Ho gaya!" in text for text in last_messages(chat, 99)) == 1
+
+
+async def test_customer_is_not_told_after_stop(session_factory):
+    chat = await unknown_booking(session_factory)
+    await chat.say("STOP")
+    before = last_messages(chat, 99)
+    assert "opted out" in await desk.check_writes(chat.agent, chat.id)
+    assert last_messages(chat, 99) == before
+
+
+async def test_customer_is_not_told_while_the_result_is_unknown(session_factory):
+    chat = await unknown_booking(session_factory)
+    chat.fake.default = "500"
+    before = last_messages(chat, 99)
+    assert "has not been told" in await desk.check_writes(chat.agent, chat.id)
+    assert last_messages(chat, 99) == before
+
+
+async def test_customer_is_not_told_about_a_day_that_has_passed(session_factory):
+    chat = await unknown_booking(session_factory)
+    chat.now += timedelta(days=3)
+    assert "has not been told" in await desk.check_writes(chat.agent, chat.id)
+
+
+async def test_only_the_last_of_two_opposite_changes_is_told(session_factory):
+    chat = await unknown_booking(session_factory)
+    with session_factory() as session:
+        repository.create_write(session, chat.tenant_id, "AWB1", "rto", {"reason": "x"})
+    await desk.check_writes(chat.agent, chat.id)
+    texts = " ".join(last_messages(chat, 99))
+    assert "go back to the seller" in texts and "Done! Your delivery is booked" not in texts
+
+
+async def test_an_open_question_is_asked_again_after_the_news(session_factory):
+    chat = await unknown_booking(session_factory)
+    await chat.say("I want to pay online")
+    await desk.check_writes(chat.agent, chat.id)
+    done, question = last_messages(chat, 2)
+    assert done.startswith("Done!") and "online payment? " in question

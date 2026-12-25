@@ -11,6 +11,7 @@ import logging
 import os
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
@@ -19,8 +20,10 @@ from app import auth, console, eval_api, repository, web
 from app.agent import ChatAgent
 from app.ai_fallback import AiFallback
 from app.db import init_db, make_engine, make_session_factory
+from app.limits import VisitorLimit
 from app.pages import HERE
 from app.poller import run_poller
+from app.privacy import HideChatLinks, invalid_input
 from app.reminders import run_reminders
 from app.settings import load_settings
 from app.tenants import TenantClients
@@ -28,6 +31,7 @@ from app.tenants import TenantClients
 logger = logging.getLogger(__name__)
 # At INFO, httpx logs full URLs, and ours contain pincodes.
 logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("uvicorn.access").addFilter(HideChatLinks())
 
 
 def check_single_process():
@@ -55,6 +59,7 @@ async def lifespan(app):
     app.state.clients = clients
     app.state.own_tenant_id = own_tenant_id
     app.state.login_guard = auth.LoginGuard()
+    app.state.visitor_limit = VisitorLimit(settings.demo_messages_per_visitor)
     agent = app.state.agent = ChatAgent(session_factory, clients, settings.phone_hash_salt, ai)
     missing = auth.missing_settings(settings)
     if missing:  # everything else still works
@@ -75,6 +80,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="NDR Rescue", lifespan=lifespan)
+app.add_exception_handler(RequestValidationError, invalid_input)
 app.include_router(eval_api.router)
 app.include_router(web.router)
 app.include_router(console.router)

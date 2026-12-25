@@ -5,7 +5,7 @@
 <div class="notice bad" role="alert">
   <strong>We do not know if the TMS saved this:</strong>
   {% for write in open_writes %}<span>{{ write.action }} ({{ write.status }}, {{ write.created_at | ist }})</span>{% endfor %}
-  <p>Checking sends the same request with the same key, so it cannot book twice.</p>
+  <p>Checking sends the same request with the same key, so it cannot book twice. If it worked, the customer is told automatically, unless they opted out.</p>
   {{ action("check-writes", "Check again") }}
 </div>
 {% endif %}

@@ -9,8 +9,10 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 
 from app import repository
+from app.auth import client_address
 from app.models import ChatInfo, Conversation, Message, TmsTenant, utcnow
 from app.pages import LANGUAGES, REASONS, page
+from app.replies import render
 from app.tms_client import TmsError
 
 router = APIRouter()
@@ -96,7 +98,19 @@ def chat_messages(token: str, request: Request, conversation_id: int = Depends(c
 @router.post("/chat/{token}/messages")
 async def send_chat_message(request: Request, text: str = Form(max_length=1000),
                             conversation_id: int = Depends(chat_id_from_token)):
-    """Give one customer message to the same agent the eval endpoints use."""
-    if text.strip():
-        await request.app.state.agent.handle_message(conversation_id, text)
+    """Give one customer message to the same agent the eval endpoints use.
+    Only demo chats have limits: many real customers can share one mobile network address."""
+    if not text.strip():
+        return {"message": ""}
+    state = request.app.state
+    with state.session_factory() as session:
+        is_demo = repository.chat_source(session, conversation_id) == "demo"
+        language = session.get(Conversation, conversation_id).language
+    max_messages, sorry = None, ""
+    if is_demo:
+        max_messages, sorry = state.settings.demo_messages_per_chat, "limit_chat"
+        if not state.visitor_limit.allow(client_address(request)):
+            max_messages, sorry = 0, "limit_visitor"  # 0 = nothing more, except STOP
+    if await state.agent.handle_message(conversation_id, text, max_messages) is None:
+        raise HTTPException(429, render(sorry, language))  # live.js shows this under the chat
     return {"message": ""}

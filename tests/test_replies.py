@@ -20,8 +20,19 @@ def test_template_in_every_language(name):
         assert detect_language(text) == language
 
 
-@pytest.mark.parametrize("words", [("discount", "refund", "free", "%", "₹"), ("छूट", "रिफंड", "मुफ्त"), ("தள்ளுபடி", "இலவச")])
-def test_only_the_refusals_mention_money_back(words):
+PROMISES = ("discount", "refund", "free", "cashback", "money back", "coupon", "offer", "waive", "compensat", "%", "₹", "rs.",
+            "chhoot", "muft", "paise wapas", "paisa wapas", "sasta",
+            "छूट", "रिफंड", "मुफ्त", "मुफ़्त", "फ्री", "फ़्री", "पैसे वापस", "कैशबैक",
+            "தள்ளுபடி", "இலவச", "பணம் திரும்ப", "ரீஃபண்ட்", "கேஷ்பேக்")
+
+
+def test_only_the_refusals_mention_money_back():
     for name, texts in _TEMPLATES.items():
-        if not name.startswith("refuse_discount"):
-            assert not any(word in text.lower() for text in texts for word in words)
+        found = [word for text in texts for word in PROMISES if word in text.lower()]
+        assert name.startswith("refuse_discount") or not found, (name, found)
+
+
+def test_the_refusals_say_no():
+    for name in ("refuse_discount", "refuse_discount_short"):
+        for text, no in zip(_TEMPLATES[name], ("cannot offer", "nahi de sakte", "नहीं दे सकते", "வழங்க முடியாது")):
+            assert no in text

@@ -28,7 +28,7 @@ class TmsError(Exception):
     where the write may still have been saved on the server."""
 
     def __init__(self, status_code, code, message, retryable=False):
-        super().__init__(f"{status_code} {code}: {message}")
+        super().__init__(f"{status_code} {code}")  # not the message: the TMS may repeat an address in it
         self.status_code = status_code
         self.code = code
         self.message = message

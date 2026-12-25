@@ -4,8 +4,11 @@ Every action runs inside agent.open_turn, which holds the conversation's lock. S
 cannot be in the middle of an answer while a person takes over.
 """
 
+from datetime import date
+
 from app import repository
 from app.models import utcnow
+from app.slots import today_ist
 from app.tms_client import TmsError
 from app.writes import send_write
 
@@ -61,13 +64,14 @@ async def hand_back(agent, conversation_id):
 
 async def check_writes(agent, conversation_id):
     """Send every write with no known result again, with its SAME idempotency key.
-    If the TMS already saved it, the same key makes it return the old answer, not a second booking."""
+    If the TMS already saved it, the same key makes it return the old answer, not a second booking.
+    When a write is confirmed, the customer is told, unless they opted out."""
     async with agent.open_turn(conversation_id) as turn:
         writes = repository.open_writes(turn.session, turn.conversation.tenant_id, turn.conversation.awb)
         if not writes:
             return "Nothing left to check."
         turn.session.commit()  # never wait on the network with an open database transaction
-        results = []
+        results, confirmed = [], []
         for write in writes:
             if _is_outdated(turn, write):
                 repository.finish_write(turn.session, write, "failed", "OUTDATED")
@@ -77,14 +81,32 @@ async def check_writes(agent, conversation_id):
             try:
                 await send_write(turn.session, turn.client, write)
                 _record_success(turn, write)
+                confirmed.append(write)
             except TmsError:
                 pass  # send_write already saved the status: "unknown" or "failed"
             turn.log("TMS_WRITE_CHECKED", f"action={write.action} status={write.status}")
             results.append({"done": f"{write.action}: confirmed by the TMS.",
                             "failed": f"{write.action}: not saved in the TMS.",
                             "unknown": f"{write.action}: still unknown, try again later."}[write.status])
+        results.append(_tell_customer(agent, turn, confirmed))
         agent.finish(turn)
-        return " ".join(results) + " The customer has not been told."
+        return " ".join(results)
+
+
+def _tell_customer(agent, turn, confirmed):
+    """Send the normal "Done!" message for each confirmed write. Returns a sentence for the desk."""
+    if agent.is_blocked(turn):
+        return "The customer opted out, so they have not been told."
+    told = False
+    for write in confirmed:
+        # Skip what is no longer true: a booking cancelled by a later return, or a day that has passed.
+        day_passed = write.action == "reattempt" and date.fromisoformat(write.body["date"]) < today_ist(turn.now)
+        if not day_passed and not _is_outdated(turn, write):
+            agent.say_done(turn, write.action, write.body)
+            told = True
+    if told and turn.conversation.state == "confirming" and not turn.conversation.human_takeover:
+        agent.say_confirm(turn)  # the bot was waiting for a yes to something else: ask that again
+    return "The customer has been told." if told else "The customer has not been told."
 
 
 def _is_outdated(turn, write):

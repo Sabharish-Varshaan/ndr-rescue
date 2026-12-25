@@ -21,7 +21,8 @@ def make_engine(database_url):
     connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
     # pool_pre_ping tests each pooled connection before use, so a connection the
     # database closed while idle is replaced instead of failing a request.
-    return create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+    # hide_parameters: a database error is logged with its values, and ours are names, phones and keys.
+    return create_engine(database_url, connect_args=connect_args, pool_pre_ping=True, hide_parameters=True)
 
 
 def make_session_factory(engine):

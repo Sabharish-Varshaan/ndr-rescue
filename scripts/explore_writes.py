@@ -52,7 +52,7 @@ def main():
             after = call(client, "GET", f"/v1/shipments/{awb}").json()
             print(f"--- {label}: changed fields ---")
             for key, (old, new) in changed_fields(before, after).items():
-                print(f"  {key}: {old} -> {new}")
+                print(f"  {key}: {mask({key: old})[key]} -> {mask({key: new})[key]}")
             new_events = after.get("timeline", [])[len(before.get("timeline", [])):]
             print(f"  new timeline events: {mask(new_events)}")
 

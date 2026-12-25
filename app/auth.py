@@ -80,10 +80,12 @@ class LoginGuard:
 
 
 def client_address(request):
-    """The visitor's address. Behind a proxy it is the LAST entry of X-Forwarded-For: the proxy
-    adds that one itself, while the earlier entries can be made up by the visitor."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",")[-1].strip() or (request.client.host if request.client else "unknown")
+    """The visitor's address. Used by the login slowdown and by the demo message limit.
+    On Railway, request.client is Railway's proxy, the same for everyone. The proxy puts the visitor's
+    address in X-Real-IP. We do not use X-Forwarded-For, because its last entry can be another proxy.
+    Without a proxy (on your laptop) there is no such header, and request.client is the visitor."""
+    real = request.headers.get("x-real-ip", "").strip()
+    return real or (request.client.host if request.client else "unknown")
 
 
 # ---------- FastAPI dependencies ----------
