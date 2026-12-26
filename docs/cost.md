@@ -1,60 +1,65 @@
 # Cost per rescued shipment
 
-**There are no prices here yet.** Every value marked **CONFIRM** must be filled in from a real bill or a real count. The client's target is under ₹10.
+## The answer
+**Messages cost about ₹0.92 per rescued shipment, if 40% of the chats end in a rescue.** The client's target is under ₹10.
 
-## Formula
-Use the same period for everything, for example one month.
+> **Not included: hosting and desk staff time.** These are real costs, and we have no numbers for them yet. So this is
+> **not** the full cost of a rescue. It is the cost of WhatsApp messages only.
 
+| Chats that end in a rescue | ₹ per rescued shipment | Left under ₹10 for hosting and desk time |
+|---|---|---|
+| 20% | **₹1.85** | ₹8.15 |
+| 40% | **₹0.92** | ₹9.08 |
+| 60% | **₹0.62** | ₹9.38 |
+
+**It reaches ₹10 at a rescue rate of about 3.7%,** which is 1 rescue in about 27 chats. Below that, messages alone cost more than the target.
+
+The three rescue rates are examples, not results. The real rate is measured in [week 1](week1.md).
+
+## How it is calculated
 ```
-                             H + A + M + D
-₹ per rescued shipment  =  -----------------
-                                   R
+₹ per chat     =  messages per chat × price per message × (1 + GST)
+               =  2.72 × ₹0.115 × 1.18
+               =  ₹0.37
 
-H = hosting    = app server + database
-A = AI         = AI calls × (input tokens × input price + output tokens × output price)
-M = messaging  = messages sent × price per message
-D = desk time  = chats handled by a person × minutes per chat × ₹ per minute
-R = rescued shipments
+₹ per rescue   =  ₹ per chat ÷ rescue rate
 ```
+We pay for every chat, also for the ones that fail. That is why a low rescue rate makes each rescue more expensive.
 
-## Values to fill in
-**Today A = 0:** `LLM_API_KEY` is not set on the live app, so there are no AI calls. The AI rows matter only after it is turned on.
-
-| Symbol | Value | Where to get it | Status |
-|---|---|---|---|
-| H | App and database, ₹ per month | Railway bill, changed to rupees | **CONFIRM** |
-| AI calls | Number per month | `DECISION` events with `source=ai`, **plus** failed and unsure calls, which the timeline does not count. Better: the provider's usage page | **CONFIRM** |
-| Tokens per call | Input and output | Provider's usage page. Our code caps the output at 1,000 tokens per call | **CONFIRM** |
-| AI prices | ₹ per token | Provider's price page | **CONFIRM** when the AI is turned on |
-| Messages sent | Number per month | `AGENT_MESSAGE` and `HUMAN_MESSAGE` events | Can be counted |
-| Price per message | ₹ | 0 for today's web chat. A real channel has its own price | **CONFIRM** |
-| Chats handled by a person | Number per month | `HUMAN_TAKEOVER` events | Can be counted |
-| Minutes per chat, ₹ per minute | Desk time and pay | Ask the client | **CONFIRM** |
-| R | Rescued shipments | See below | **CONFIRM the definition** |
+| Input | Value | Where it comes from |
+|---|---|---|
+| Messages per chat | 2.72 | **Measured:** 817 messages from us in the 300 sample chats. `scripts/run_eval.py` prints it |
+| Price per message | ₹0.115 | WhatsApp India price for a utility and for a service message, from 1 October 2026 ([Business Standard](https://www.business-standard.com/world-news/whatsapp-business-pricing-changes-from-today-what-indian-firms-should-know-126100100165_1.html)) |
+| GST | 18% | **Assumption** |
+| AI | ₹0 | `LLM_API_KEY` is not set on the live app, so there are no AI calls |
 
 ## Assumptions to confirm
-1. **CONFIRM: what counts as rescued.** The right meaning is "delivered after our chat". Today we can only count fixes that the TMS confirmed.
-   That number is likely higher than real rescues, so it would make the cost look lower than it is.
-2. **CONFIRM: some of these parcels would have been saved anyway.** For a fair number, compare with a group that did not get the chat (see [week1.md](week1.md)).
-3. **CONFIRM: is desk time included?** If the client only means software cost, set D to 0 and say so next to the result.
-4. **CONFIRM: building cost is left out.** The formula covers running the service only.
-5. **CONFIRM: tax and exchange rate** for bills in another currency.
+1. **CONFIRM the price on Meta's own rate card.** News reports say ₹0.115, but two WhatsApp resellers
+   ([AiSensy](https://m.aisensy.com/blog/whatsapp-pricing-update-october-2026/), [WATI](https://www.wati.io/en/blog/whatsapp-service-message-pricing/)) give ₹0.145.
+   At ₹0.145 the three results are ₹2.33, ₹1.16 and ₹0.78, and ₹10 is reached at about 4.7%.
+2. **CONFIRM the 18% GST,** and whether the client can claim it back.
+3. **No free messages are counted.** WhatsApp gives 1,000 free replies. We ignore them to be careful.
+4. **Every message from us is charged once, and messages from customers are free.** No reseller fee is included. CONFIRM both.
+5. **No message is a marketing message.** Those have another price.
+6. **Real chats may be longer than the samples.** The eval sends no reminders. With one reminder in each of the 21 sample chats without a reply,
+   the average is 2.79 messages, and the cost at 40% is ₹0.95.
+7. **"Rescued" should mean delivered after our chat.** Today the console counts fixes the TMS confirmed, which is likely a higher number.
+   Using it would make the cost look too low.
+8. **Some parcels would be saved without us.** A comparison group shows how many.
 
-## Check against the target
-To stay under ₹10:
+Today the app uses a web chat, so it pays no message price at all. This page is about the cost with WhatsApp, which is not built yet.
 
+## The full formula
 ```
-H + A + M + D  <  10 × R
+₹ per rescued shipment = (messages + AI + hosting + desk time) ÷ rescued shipments
 ```
+| Still missing | Where to get it |
+|---|---|
+| Hosting, ₹ per month | **CONFIRM** from the Railway bill (app and database) |
+| Desk time: chats taken over × minutes × ₹ per minute | Chats: `HUMAN_TAKEOVER` events. Minutes and pay: **CONFIRM** with the client |
+| AI, if it is turned on: calls × tokens × price | **CONFIRM** from the provider's usage and price pages. Our code caps the output at 1,000 tokens per call |
 
-H is almost the same with few or many parcels, so its share per rescue falls as R grows. A, M and D grow with the number of chats,
-**including the chats that fail**.
+The more parcels are rescued, the smaller the hosting share of each one. Message and desk cost grow with the number of chats.
 
 ## What a rescue is worth
-The client's brief says one return costs the brand ₹150 to ₹200. So:
-
-```
-saving for the brand  =  R × (150 to 200)  −  (H + A + M + D)
-```
-
-**CONFIRM:** use this only with delivered parcels as R. A confirmed fix that is not delivered saves nothing.
+The client's brief says one return costs the brand ₹150 to ₹200. A delivered parcel saves that amount, minus the full cost above.

@@ -239,3 +239,33 @@ def nearest_valid_days(wanted, slot, now, count=2):
     window = [today + timedelta(days=n) for n in range(MAX_DAYS_AHEAD + 1)]
     valid = [day for day in window if check_slot(day, slot, now) is None]
     return sorted(sorted(valid, key=lambda day: abs((day - wanted).days))[:count])
+
+
+# ---------- answers to "Saturday or Monday, which one suits you?" ----------
+
+FIRST = ("first", "pehl[aei]", "पहल[ाीे]", "முதல்", "முதலாவது", "mudhal")
+SECOND = ("second", "d(?:u|oo)sr[aei]", "दूसर[ाीे]", "இரண்டாவது", "ரெண்டாவது", "rendavadhu")
+LAST = ("last", "later one", "a+khri", "आखिरी", "கடைசி")
+ANY = ("any ?day", "any(?: ?one)?", "either", "both", "whichever", "earliest", "asap", "koi bhi", "kisi bhi", "dono",
+       "कोई भी", "किसी भी", "दोनों", "ஏதாவது", "எந்த நாள்", "ரெண்டும்", "yedhavadhu")
+NOT_ANY = ("no", "not", "none", "neither", "don't", "dont", "nahin?", "नहीं", "இல்லை", "வேண்டாம்", "venda+m?")
+
+
+def pick_offered_day(text, offered, said_yes=False):
+    """The day a short answer picks from the days we just offered, or None.
+    A plain yes, or "any day", takes the first one. Safe, because we still ask "is this correct?"."""
+    text = normalize(text)
+    words = text.strip(" .!").split()
+    if not offered or "?" in text or len(words) > 5 or has_word(text, NOT_ANY):
+        return None
+    if len(words) == 1 and words[0].isdigit():  # "4": the 4th, else option number 4
+        number = int(words[0])
+        same_date = [day for day in offered if day.day == number]
+        return same_date[0] if same_date else offered[number - 1] if 1 <= number <= len(offered) else None
+    if has_word(text, SECOND):
+        return offered[min(1, len(offered) - 1)]
+    if has_word(text, LAST):
+        return offered[-1]
+    if said_yes or has_word(text, FIRST) or has_word(text, ANY):
+        return offered[0]
+    return None

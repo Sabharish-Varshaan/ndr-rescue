@@ -48,18 +48,17 @@ def create_tenant():
     return key
 
 
-def next_working_day():
+def next_working_day(today):
     """(Hinglish word, date) for tomorrow, or the day after when tomorrow is a Sunday."""
-    today = datetime.now(IST).date()
     for word, days in (("kal", 1), ("parso", 2)):
         day = today + timedelta(days=days)
         if day.weekday() != 6:
             return word, day.isoformat()
 
 
-def make_chats():
+def make_chats(today=None):
     """(name, reason_code, language, customer messages, check on the final shipment)."""
-    word, day = next_working_day()
+    word, day = next_working_day(today or datetime.now(IST).date())
 
     def address_saved(shipment):
         address = shipment["address"]

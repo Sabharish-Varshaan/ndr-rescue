@@ -101,18 +101,19 @@ async def play(chat, session_factory, clients, agent, tenant_id, fake):
             problems.append(f"unexpected write {sent[0].url.path}")
         if outcome != NO_WRITE_OUTCOMES[gold["action"]]:
             problems.append(f"expected outcome {NO_WRITE_OUTCOMES[gold['action']]}, got {outcome}")
-        if gold["action"] == "redirect" and "off_topic" not in sent_templates(session_factory, awb):
+        if gold["action"] == "redirect" and "off_topic" not in sent_messages(session_factory, awb):
             problems.append("did not steer back to the delivery")
+    chat["our_messages"] = len(sent_messages(session_factory, awb))
     if gold["action"] == "opt_out" and await agent.handle_message(conversation_id, "hello?"):
         problems.append("replied after STOP")
     return problems
 
 
-def sent_templates(session_factory, awb):
-    """Names of the templates we sent for this shipment, read from the events timeline."""
+def sent_messages(session_factory, awb):
+    """The template name of every message we sent for this shipment, read from the events timeline."""
     with session_factory() as session:
         details = session.scalars(select(Event.detail).where(Event.awb == awb, Event.event == "AGENT_MESSAGE"))
-        return {detail.split("template=")[1] for detail in details}
+        return [detail.split("template=")[1] for detail in details]
 
 
 async def run(chats):
@@ -152,6 +153,8 @@ def main():
     print_table("language", results, lambda chat: chat["language"])
     failures = [(chat, problems) for chat, problems in results if problems]
     print(f"\nTOTAL {len(results) - len(failures)}/{len(results)}")
+    count = sum(chat["our_messages"] for chat, _ in results)
+    print(f"Messages we sent: {count}, or {count / len(results):.2f} per chat")  # used in docs/cost.md
     print(f"\nFailures: {len(failures)}")
     for chat, problems in failures:
         print(f"- {chat['conversation_id']} [{chat['gold']['action']}, {chat['language']}] {chat['customer_turns']}")

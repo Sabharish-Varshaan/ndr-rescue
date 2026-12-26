@@ -27,7 +27,7 @@ If one of these is not zero, stop the outreach and find the cause.
 | Re-attempt success | **Measure in week 1** | Above 70% | No. Needs delivery results |
 | Median time to resolve | **Measure in week 1** | Under 2 hours | Yes, in the console. It starts at our first message, not at the failed attempt |
 | Failed attempt to first message | **Measure in week 1** | Within 30 minutes | No. We do not save the TMS's `attempted_at` time yet |
-| Cost per rescued shipment | **Measure in week 1** | Under ₹10 | Formula only, see [cost.md](cost.md) |
+| Cost per rescued shipment | **Measure in week 1** | Under ₹10 | Message cost is estimated in [cost.md](cost.md). Hosting, desk time and the real rescue rate are missing |
 
 ## Is the chat working?
 | Measure | Why | Source |

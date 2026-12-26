@@ -15,7 +15,7 @@ from app.address import may_hold_address, plain_landmark, sounds_like_promise
 from app.language import detect_language, guess_language
 from app.models import ChatDraft, Conversation, TmsTenant, utcnow
 from app.replies import day_list, day_name, render, slot_name
-from app.slots import check_slot, nearest_valid_days, today_ist
+from app.slots import check_slot, nearest_valid_days, pick_offered_day, today_ist
 from app.tms_client import TmsError
 from app.understand import REQUESTS, understand
 from app.writes import WriteNotSettled, perform_write
@@ -30,6 +30,7 @@ OPENINGS = {
     "CUSTOMER_REFUSED": "open_refused",
 }
 MAX_MISSES = 2  # messages in a row we do not understand before the desk is asked
+MAX_BAD_DAYS = 3  # impossible days in a row before the desk is asked
 
 
 class Turn:
@@ -118,6 +119,7 @@ class ChatAgent:
 
             conversation.language = detect_language(text, conversation.language)
             meaning = self._understand(turn, text)
+            self._pick_offered_day(turn, text, meaning)
             source = "rules"
             if meaning.intent == "unsure" and self._may_ask_ai(turn, text):
                 source = await self._ask_ai(turn, text, meaning)
@@ -146,6 +148,17 @@ class ChatAgent:
             repository.add_message(turn.session, turn.conversation, "agent", text, f"template={name}")
         turn.session.commit()
         return [text for _, text in turn.replies]
+
+    @staticmethod
+    def _pick_offered_day(turn, text, meaning):
+        """We offered days, and the answer is "the first one" or "any day": turn it into that day."""
+        offered = turn.draft.details.get("offered") if turn.draft.action == "reattempt" else None
+        slot = meaning.slot
+        if not offered or meaning.intent not in ("unsure", "yes", "slot") or slot.days or slot.day_refused:
+            return
+        day = pick_offered_day(text, [date.fromisoformat(day) for day in offered], said_yes=meaning.intent == "yes")
+        if day:
+            slot.days, meaning.intent = [day], "slot"
 
     @staticmethod
     def _may_ask_ai(turn, text):
@@ -324,14 +337,21 @@ class ChatAgent:
 
     def _check_slot_and_confirm(self, turn, details):
         turn.conversation.state = "open"
+        bad_days = details.get("bad_days", 0) + 1
+        # Only the date and the slot go on from here, because the details are later sent to the TMS.
+        details = {name: details[name] for name in ("date", "slot") if name in details}
         if "date" in details:
             day = date.fromisoformat(details["date"])
             slot = details.get("slot")
             problem = check_slot(day, slot, turn.now)
             if problem:
                 turn.log("SLOT_REJECTED", problem)
-                turn.set_draft("reattempt", {"slot": slot} if slot else {})
                 days = nearest_valid_days(day, slot, turn.now)
+                turn.set_draft("reattempt", {**({"slot": slot} if slot else {}), "bad_days": bad_days,
+                                             "offered": [day.isoformat() for day in days]})
+                if bad_days == MAX_BAD_DAYS and not turn.draft.needs_desk:
+                    turn.flag_desk("asked for impossible days")
+                    turn.say("to_desk")
                 turn.say("bad_day", days=day_list(days, turn.conversation.language))
                 return
         turn.set_draft("reattempt", details)
@@ -346,6 +366,7 @@ class ChatAgent:
             turn.say("ask_slot", day=day_name(date.fromisoformat(details["date"]), language))
         elif "slot" in details:
             days = nearest_valid_days(today_ist(turn.now), details["slot"], turn.now, count=4)
+            turn.set_draft("reattempt", {**details, "offered": [day.isoformat() for day in days]})
             turn.say("ask_day", days=day_list(days, language))
         else:
             turn.say("ask_day_slot")

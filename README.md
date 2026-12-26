@@ -77,7 +77,7 @@ Each line was checked against the code on 26 December 2026.
 | M4 | Write-back and timeline | **Done** | Re-attempt, address, prepaid, return and opt-out reach the TMS. The console shows our events and the TMS's own events in one timeline. TMS events are read when the desk opens a parcel. They are not saved, so a delivery does not change our metrics |
 | M5 | Ops console | **Done** | Live list with filters, conversation view, takeover and hand back, all four metrics. Rescued % counts confirmed fixes, because the sandbox does not simulate delivery |
 | M6 | Safety | **Done** | The AI sees only allowed words, our logs hold no personal data, replies are fixed templates, STOP works in every state. Desk staff type freely, so their replies are not checked for promises |
-| G1 | Eval harness and cost per rescue | **Partial** | The eval on the 300 samples is done: 300/300. **Missing:** a real rupee number. [docs/cost.md](docs/cost.md) has the formula, but no prices |
+| G1 | Eval harness and cost per rescue | **Done** | Eval on the 300 samples: 300/300. Cost: about ₹1.85, ₹0.92 or ₹0.62 per rescue at a 20%, 40% or 60% rescue rate. This is an estimate for WhatsApp messages only, **without hosting and desk time**. See [docs/cost.md](docs/cost.md) |
 | G2 | Config per brand | **Not done** | The brand name appears in messages. Tone, allowed actions and languages are the same for every brand |
 | Bonus | Outbound voice call | **Not done** | |
 | Bonus | Pincode serviceability check | **Done** | Asked before every address is saved |
@@ -99,6 +99,7 @@ Every score is kept, including the bad first ones. Details are in the [build log
 - **How to read this:** the 300 and the 30 are generous, because the rules and the 30 phrasings have the same author.
   91% and 87% are the better guess for new customers.
 - **The eval can fail:** with wrong gold answers, 0 of 300 pass.
+- **Dates:** the 5 `live_check` chats also run on a fake TMS for every day of the week, because "tomorrow" can be a Sunday.
 - **What the 300 check:** the right write with the right details, no write before the yes, the reply language, and silence after STOP.
   They run on a fake TMS with rules only (no AI).
 - **Live:** `live_check.py` plays 5 chats on the deployed app and reads the real sandbox after each one: 5/5.

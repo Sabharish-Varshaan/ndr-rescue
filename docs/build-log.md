@@ -126,3 +126,12 @@
 - **New:** the console shows the TMS's events next to ours, labelled "TMS". Only the name and time are used, because the detail text can hold an address.
 - **Design:** a failure is remembered for 60 seconds too. Otherwise an open page would ask a broken TMS every 4 seconds and use up the rate limit.
 - **Design:** the page opens without asking the TMS. Only the refresh asks, for at most 3 seconds.
+
+## 2026-12-26: dates on every weekday, and the message cost
+- **Checked:** the 5 live_check chats on the fake TMS for all 7 weekdays, and "today" and "tomorrow" in 4 languages at 9:00 and 22:00. The offered days were always valid.
+- **Bug:** after "Saturday or Monday, which one?", a customer who kept saying "yes" got the same question forever. **Fix:** a yes takes the first offered day,
+  and we still ask "is this correct?" before saving.
+- **Bug:** "the first one", "koi bhi", "दूसरा" or "4" were not understood after an offer, so the chat went to the desk. **Fix:** the draft remembers the offered days,
+  and `pick_offered_day` reads short answers.
+- **Bug:** asking for the same impossible day again and again never reached a person. **Fix:** the desk is flagged at the third time in a row. The bot keeps offering days.
+- **Measured:** 817 messages from us in the 300 sample chats, 2.72 per chat. Used in `docs/cost.md`.
