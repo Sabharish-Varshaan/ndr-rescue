@@ -1,0 +1,25 @@
+{"language": "en", "expected": "slot", "text": "I am back from my trip now, your guy can try once more"}
+{"language": "en", "expected": "prepaid", "text": "I have no notes on me, is a digital transfer possible?"}
+{"language": "en", "expected": "rto", "text": "I already bought the same thing from a shop, no use of this one"}
+{"language": "en", "expected": "discount", "text": "Half the amount and I am happy to have it"}
+{"language": "en", "expected": "received", "text": "It is already with me, why are you asking"}
+{"language": "en", "expected": "wait", "text": "My father makes these decisions, I have to speak to him"}
+{"language": "en", "expected": "unsure", "text": "Leave me in peace"}
+{"language": "hinglish", "expected": "slot", "text": "bell bajana, is baar darwaza khol denge"}
+{"language": "hinglish", "expected": "prepaid", "text": "ghar pe chutta nahi rehta, khate se transfer kar sakte hain?"}
+{"language": "hinglish", "expected": "rto", "text": "galti se do baar mangwa liya, ek hi kaafi hai"}
+{"language": "hinglish", "expected": "discount", "text": "dukaan mein yahi cheez sasti mil rahi hai, utne mein doge?"}
+{"language": "hinglish", "expected": "received", "text": "saman to mere haath mein hai, sab theek"}
+{"language": "hinglish", "expected": "wait", "text": "tankhwah aane do, uske baad dekhunga"}
+{"language": "hinglish", "expected": "unsure", "text": "aisa kyun hota hai har baar"}
+{"language": "hi", "expected": "slot", "text": "इस बार पक्का कोई दरवाजा खोलेगा, फिर से कोशिश कर लो"}
+{"language": "hi", "expected": "rto", "text": "जिसके लिए लिया था वो अब यहां नहीं रहता, किसी काम का नहीं"}
+{"language": "hi", "expected": "received", "text": "डिब्बा खोल भी लिया, अच्छा है"}
+{"language": "hi", "expected": "unsure", "text": "आपका लड़का बहुत बदतमीज था"}
+{"language": "ta", "expected": "slot", "text": "இப்போ வீட்டில் இருக்கேன், இன்னொரு முறை முயற்சி பண்ணுங்க"}
+{"language": "ta", "expected": "rto", "text": "வேற கடையில் வாங்கியாச்சு, இது இனி எதுக்கு"}
+{"language": "ta", "expected": "discount", "text": "பாதி விலைக்கு கொடுப்பீர்களா?"}
+{"language": "ta", "expected": "wait", "text": "முதலில் வீட்டில் பேசணும்"}
+{"language": "ta", "expected": "unsure", "text": "ஏன் எப்போதும் இப்படி ஆகுது"}
+{"language": "ta", "expected": "received", "text": "பெட்டியை நேற்றே பிரிச்சு பார்த்துட்டோம்"}
+{"language": "ta", "expected": "prepaid", "text": "காசு கையில் கொடுக்காமல் வேறு வழியில் கட்ட முடியுமா?"}

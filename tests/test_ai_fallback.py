@@ -15,6 +15,7 @@ from app.main import app
 from app.models import ChatDraft, Conversation, Event
 from app.safe_words import SAFE_WORDS
 from app.understand import understand
+from scripts.run_ai_eval import should_turn_on
 from tests.test_agent import start
 
 SHIPMENT = SimpleNamespace(customer_name="Kavya Rao", customer_phone="9876543210", address_line1="Flat 7, Secret Street",
@@ -241,3 +242,17 @@ async def test_a_real_stop_still_works_at_once(session_factory):
 def test_the_ai_needs_the_switch_and_a_key(open_app, enabled, key, is_on):
     open_app(llm_enabled=enabled, llm_api_key=key)
     assert (app.state.ai is not None) is is_on
+
+
+def test_the_round_2_messages_are_unclear_to_the_rules():
+    lines = [json.loads(line) for line in open("tests/unclear_messages_round2.jsonl", encoding="utf-8")]
+    old = {json.loads(line)["text"] for line in open("tests/unclear_messages.jsonl", encoding="utf-8")}
+    assert len(lines) == 25 and {line["expected"] for line in lines} == set(AI_INTENTS)
+    for line in lines:
+        assert understand(line["text"], date(2026, 12, 28)).intent == "unsure" and not may_hold_address(line["text"])
+        assert line["text"] not in old
+
+
+@pytest.mark.parametrize("correct, wrong, on", [(20, 2, True), (20, 3, False), (4, 0, False), (5, 0, True)])
+def test_the_decision_rule(correct, wrong, on):
+    assert should_turn_on({"correct": 4, "wrong": 0}, {"correct": correct, "wrong": wrong}) is on
