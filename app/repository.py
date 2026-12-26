@@ -4,11 +4,12 @@ import hashlib
 import re
 import secrets
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.models import ChatDraft, ChatInfo, Conversation, Event, Message, OptOut, Shipment, TmsTenant, TmsWrite
+from app.models import ChatDraft, ChatInfo, Conversation, Event, Message, OptOut, Shipment, TmsTenant, TmsWrite, utcnow
 
 
 # ---------- tenants ----------
@@ -33,6 +34,12 @@ def get_or_create_tenant(session, api_key):
 def add_event(session, tenant_id, awb, event, detail=None):
     """Append one timeline event. Events are never updated or deleted."""
     session.add(Event(tenant_id=tenant_id, awb=awb, event=event, detail=detail))
+
+
+def count_ai_calls(session):
+    """AI calls in the last 24 hours. Counted in the database, so a restart does not reset the limit."""
+    return session.scalar(select(func.count()).select_from(Event)
+                          .where(Event.event == "AI_CALL", Event.created_at > utcnow() - timedelta(hours=24)))
 
 
 def save_ndr(session, tenant_id, ndr):

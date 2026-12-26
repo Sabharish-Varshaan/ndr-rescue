@@ -1,0 +1,25 @@
+{"language": "en", "expected": "slot", "text": "My husband will be back by the weekend, can the guy try then?"}
+{"language": "en", "expected": "rto", "text": "I changed my mind about this whole thing"}
+{"language": "en", "expected": "prepaid", "text": "Can I settle the bill from my phone instead of cash?"}
+{"language": "en", "expected": "opt_out", "text": "Quit bothering me every single day"}
+{"language": "en", "expected": "discount", "text": "It is too expensive, can you do something about the amount?"}
+{"language": "en", "expected": "unsure", "text": "Hmm let me think about it"}
+{"language": "en", "expected": "address", "text": "You people went to the wrong place"}
+{"language": "hinglish", "expected": "slot", "text": "abhi main town se bahar hoon, lautne ke baad dena"}
+{"language": "hinglish", "expected": "rto", "text": "mann badal gaya, ab iska kya karunga"}
+{"language": "hinglish", "expected": "prepaid", "text": "cash nahi hai, phone se kar doon kya"}
+{"language": "hinglish", "expected": "received", "text": "biwi ne us din le liya tha"}
+{"language": "hinglish", "expected": "discount", "text": "itna mehnga kyun, kuch adjust karo"}
+{"language": "hinglish", "expected": "opt_out", "text": "roz roz tang mat karo mujhe"}
+{"language": "hinglish", "expected": "unsure", "text": "soch ke batata hoon"}
+{"language": "hi", "expected": "slot", "text": "मैं बाहर हूँ, जब लौट आऊं तब दे जाना"}
+{"language": "hi", "expected": "rto", "text": "अब मेरा मन बदल गया है"}
+{"language": "hi", "expected": "prepaid", "text": "नकद नहीं है, कार्ड से हो जाएगा?"}
+{"language": "hi", "expected": "received", "text": "सामान तो मेरे पति ने ले लिया था"}
+{"language": "hi", "expected": "opt_out", "text": "रोज़ रोज़ तंग मत करो"}
+{"language": "hi", "expected": "unsure", "text": "देखते हैं, अभी कुछ कह नहीं सकते"}
+{"language": "ta", "expected": "rto", "text": "எனக்கு இனி இது தேவைப்படாது"}
+{"language": "ta", "expected": "prepaid", "text": "கையில் பணம் இல்லை, கார்டில் கட்டலாமா?"}
+{"language": "ta", "expected": "opt_out", "text": "தினமும் தொந்தரவு செய்யாதீர்கள்"}
+{"language": "ta", "expected": "unsure", "text": "யோசித்து சொல்கிறேன்"}
+{"language": "ta", "expected": "discount", "text": "விலை ரொம்ப அதிகம், கொஞ்சம் பார்த்து செய்யுங்கள்"}

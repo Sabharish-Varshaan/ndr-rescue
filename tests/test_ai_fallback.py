@@ -1,26 +1,31 @@
 """The AI fallback: masked input, only known labels, and never a write by itself."""
 
+import asyncio
 import json
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import httpx
 import pytest
+from sqlalchemy import select
 
+from app.address import may_hold_address
 from app.ai_fallback import AI_INTENTS, PROMPT, AiFallback, mask_text
-from app.models import ChatDraft
+from app.models import ChatDraft, Conversation, Event
 from app.safe_words import SAFE_WORDS
+from app.understand import understand
 from tests.test_agent import start
 
 SHIPMENT = SimpleNamespace(customer_name="Kavya Rao", customer_phone="9876543210", address_line1="Flat 7, Secret Street",
                            landmark="Old Temple", pincode="400013")
 
 
-def make_ai(answer, seen=None, status=200):
+def make_ai(answer, seen=None, status=200, headers=None, **kwargs):
     def handler(request):
         if seen is not None:
             seen.append(json.loads(request.content))
-        return httpx.Response(status, json={"choices": [{"message": {"content": answer}}]})
-    return AiFallback("llm-key", "https://llm.test/v1", "some-model", transport=httpx.MockTransport(handler))
+        return httpx.Response(status, headers=headers, json={"choices": [{"message": {"content": answer}}]})
+    return AiFallback("llm-key", "https://llm.test/v1", "some-model", transport=httpx.MockTransport(handler), **kwargs)
 
 
 def test_mask_text_removes_personal_data():
@@ -128,3 +133,113 @@ def test_only_listed_words_can_get_through():
 def test_words_that_are_names_or_places_are_not_listed():
     for word in ("jeeta", "asha", "rose", "garden", "road", "nagar", "house", "gali", "temple", "मंदिर", "நகர்"):
         assert word not in SAFE_WORDS
+
+
+# ---------- limits and failures ----------
+
+async def test_the_request_we_send():
+    seen = []
+    await make_ai('{"intent": "slot"}', seen).find_intent("blah", SHIPMENT)
+    [body] = seen
+    assert body["model"] == "some-model" and body["reasoning_effort"] == "low"
+    assert body["response_format"]["json_schema"]["strict"] is True
+
+
+async def test_429_pauses_the_ai(session_factory):
+    now, seen = [0], []
+    ai = make_ai("{}", seen, status=429, headers={"retry-after": "300"}, clock=lambda: now[0])
+    chat = await start(session_factory, ai=ai)
+    assert "did not understand" in await chat.say("blorp")
+    await chat.say("blorp blorp")
+    assert len(seen) == 1  # no retry, and no second call
+    now[0] = 299
+    assert ai.is_paused()
+    now[0] = 300
+    assert not ai.is_paused()
+
+
+async def test_429_without_retry_after_pauses_a_minute():
+    now = [0]
+    ai = make_ai("{}", status=429, clock=lambda: now[0])
+    await ai.find_intent("blah", SHIPMENT)
+    now[0] = 59
+    assert ai.is_paused()
+    now[0] = 60
+    assert not ai.is_paused()
+
+
+async def test_daily_limit_counts_all_chats_and_survives_a_restart(session_factory):
+    seen = []
+    chat = await start(session_factory, ai=make_ai('{"intent": "unsure"}', seen, daily_limit=2))
+    await chat.say("blorp", "blorp", "blorp")
+    assert len(seen) == 2
+    other = await start(session_factory, awb="AWB2", ai=make_ai('{"intent": "unsure"}', seen, daily_limit=2))
+    assert "did not understand" in await other.say("blorp")
+    assert len(seen) == 2
+    with session_factory() as session:
+        for event in session.scalars(select(Event).where(Event.event == "AI_CALL")):
+            event.created_at -= timedelta(hours=25)
+        session.commit()
+    await other.say("blorp")
+    assert len(seen) == 3
+
+
+async def test_a_slow_ai_is_not_waited_for(session_factory):
+    async def slow(request):
+        await asyncio.sleep(30)
+    ai = AiFallback("k", "https://llm.test/v1", "m", transport=httpx.MockTransport(slow), timeout=0.01)
+    chat = await start(session_factory, ai=ai)
+    assert "did not understand" in await chat.say("blorp")
+    assert "Is that correct" in await chat.say("tomorrow evening")
+
+
+@pytest.mark.parametrize("kwargs", [{"answer": "{}", "status": 401}, {"answer": "{}", "status": 500}, {"answer": "not json"},
+                                    {"answer": '{"intent": "refund_now"}'}])
+async def test_any_ai_problem_becomes_the_clarifying_question(session_factory, kwargs, caplog):
+    chat = await start(session_factory, ai=make_ai(**kwargs))
+    assert "did not understand" in await chat.say("blorp")
+    assert "llm-key" not in caplog.text and "blorp" not in caplog.text
+
+
+# ---------- a guess is never a yes ----------
+
+@pytest.mark.parametrize("request_text, guess", [("tomorrow evening", "slot"), ("return it", "rto"), ("I want to pay online", "prepaid")])
+async def test_a_guess_at_the_confirm_step_writes_nothing(session_factory, request_text, guess):
+    chat = await start(session_factory, ai=make_ai(f'{{"intent": "{guess}"}}'))
+    await chat.say(request_text)
+    assert "YES" in await chat.say("blorp blorp")  # asks again
+    assert chat.writes() == []
+    await chat.say("yes")
+    assert len(chat.writes()) == 1
+
+
+async def test_a_guessed_opt_out_is_asked_first(session_factory):
+    chat = await start(session_factory, ai=make_ai('{"intent": "opt_out"}'))
+    assert "Do you want us to stop" in await chat.say("blorp blorp")
+    assert "Do you want us to stop" in await chat.say("blorp blorp")  # guessing twice is not a yes
+    assert chat.writes() == [] and chat.row(Conversation).state == "confirming"
+    assert "not get any more messages" in await chat.say("yes")
+    assert [name for name, _ in chat.writes()] == ["opt-out"]
+    assert await chat.say("hello?") == ""
+
+
+async def test_no_to_a_guessed_opt_out_keeps_the_chat_open(session_factory):
+    chat = await start(session_factory, ai=make_ai('{"intent": "opt_out"}'))
+    await chat.say("blorp blorp", "no", "yes")
+    assert chat.writes() == []
+    await chat.say("tomorrow evening", "yes")
+    assert [name for name, _ in chat.writes()] == ["reattempt"]
+
+
+async def test_a_real_stop_still_works_at_once(session_factory):
+    seen = []
+    chat = await start(session_factory, ai=make_ai('{"intent": "unsure"}', seen))
+    await chat.say("STOP")
+    assert seen == [] and chat.row(Conversation).state == "opted_out"
+
+
+def test_the_unclear_messages_are_unclear_to_the_rules():
+    lines = [json.loads(line) for line in open("tests/unclear_messages.jsonl", encoding="utf-8")]
+    assert len(lines) == 25
+    for line in lines:
+        assert understand(line["text"], date(2026, 12, 28)).intent == "unsure" and not may_hold_address(line["text"])

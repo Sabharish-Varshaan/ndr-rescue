@@ -53,7 +53,9 @@ async def lifespan(app):
     if settings.tms_api_key:  # the default tenant, from our own .env
         with session_factory() as session:
             own_tenant_id = repository.get_or_create_tenant(session, settings.tms_api_key).id
-    ai = AiFallback(settings.llm_api_key, settings.llm_base_url, settings.llm_model) if settings.llm_api_key else None
+    ai = None  # rules only
+    if settings.llm_api_key:
+        ai = AiFallback(settings.llm_api_key, settings.llm_base_url, settings.llm_model, settings.llm_daily_limit)
 
     app.state.settings = settings
     app.state.session_factory = session_factory

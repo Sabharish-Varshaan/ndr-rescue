@@ -125,10 +125,10 @@ class ChatAgent:
                 source = await self._ask_ai(turn, text, meaning)
             turn.log("DECISION", f"intent={meaning.intent} source={source} state={conversation.state}")
 
-            if meaning.intent == "opt_out":
+            if meaning.intent == "opt_out" and source == "rules":  # an AI guess is asked first, in _answer
                 await self._opt_out(turn)
             elif not conversation.human_takeover:  # a person is chatting: we only watch for STOP
-                await self._answer(turn, text, meaning)
+                await self._answer(turn, text, meaning, guessed=source == "ai")
             return self.finish(turn)
 
     # ---------- small helpers ----------
@@ -168,8 +168,9 @@ class ChatAgent:
 
     async def _ask_ai(self, turn, text, meaning):
         """Let the AI name the intent. Changes meaning.intent. Returns who decided, for the timeline."""
-        if self._ai is None:
+        if self._ai is None or self._ai.is_paused() or repository.count_ai_calls(turn.session) >= self._ai.daily_limit:
             return "rules"
+        turn.log("AI_CALL")     # saved before the call, so a call that fails counts too
         turn.session.commit()  # never wait on the network with an open database write
         intent = await self._ai.find_intent(text, turn.shipment)
         if intent is None:
@@ -181,14 +182,18 @@ class ChatAgent:
 
     # ---------- deciding what to do ----------
 
-    async def _answer(self, turn, text, meaning):
-        """Send the message to the right step."""
+    async def _answer(self, turn, text, meaning, guessed=False):
+        """Send the message to the right step. `guessed` means the AI named the intent."""
         conversation, draft = turn.conversation, turn.draft
         intent = meaning.intent
 
+        if intent == "opt_out":  # only an AI guess gets here: ask before we go silent
+            self._confirm(turn, "opt_out", {})
+            return
         if conversation.state == "closed" and intent not in REQUESTS:
             return  # closed after abuse: stay quiet until there is a real request (or STOP)
-        if conversation.state == "confirming" and self._agrees(draft, meaning):
+        # An AI guess is never a yes, even when it names the change we are asking about.
+        if conversation.state == "confirming" and not guessed and self._agrees(draft, meaning):
             await self._save(turn)
             return
         if intent == "unsure" and draft.action == "address" and self._missing_address_part(draft) == "landmark":
@@ -309,7 +314,7 @@ class ChatAgent:
             self._ask_again(turn)
             return
         turn.conversation.state = "open"
-        if turn.draft.action in ("rto", "prepaid"):
+        if turn.draft.action in ("rto", "prepaid", "opt_out"):
             turn.set_draft(None, {})
         turn.say("ask_change")
 
@@ -435,6 +440,9 @@ class ChatAgent:
     async def _save(self, turn):
         """The customer said yes: write to the TMS, and say "done" only if it worked."""
         action, details = turn.draft.action, dict(turn.draft.details)
+        if action == "opt_out":
+            await self._opt_out(turn)
+            return
         if action == "reattempt" and check_slot(date.fromisoformat(details["date"]), details["slot"], turn.now):
             self._check_slot_and_confirm(turn, details)  # the day passed while we waited for the yes
             return

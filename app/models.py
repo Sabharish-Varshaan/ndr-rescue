@@ -69,7 +69,7 @@ class ChatDraft(Base):
     A separate table, because create_all adds new tables but never new columns to an old one."""
     __tablename__ = "chat_drafts"
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), primary_key=True)
-    action: Mapped[str | None] = mapped_column(String(30))  # reattempt / address / prepaid / rto
+    action: Mapped[str | None] = mapped_column(String(30))  # reattempt / address / prepaid / rto / opt_out
     details: Mapped[dict] = mapped_column(JSON, default=dict)
     misses: Mapped[int] = mapped_column(Integer, default=0)  # messages in a row we did not understand
     needs_desk: Mapped[bool] = mapped_column(Boolean, default=False)

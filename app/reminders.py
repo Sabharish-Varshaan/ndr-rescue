@@ -8,7 +8,7 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from app.models import ChatDraft, ChatInfo, Conversation, Message, utcnow
 
@@ -30,6 +30,7 @@ def find_quiet_chats(session, wait_minutes, conversation_id=None):
                Conversation.state.in_(("open", "confirming")),
                Conversation.human_takeover.is_(False),
                ChatDraft.needs_desk.is_(False),
+               or_(ChatDraft.action.is_(None), ChatDraft.action != "opt_out"),  # we asked "stop messages?": do not push
                Message.sender != "customer",
                Message.created_at <= utcnow() - timedelta(minutes=wait_minutes))
         .order_by(Conversation.id))

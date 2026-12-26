@@ -116,3 +116,13 @@ async def test_never_for_eval_chats(chat, row):
     pass_time(chat, 9 * WAIT)
     await check(chat)
     assert reminders(chat) == 0 and not chat.row(ChatDraft).needs_desk
+
+
+async def test_not_while_we_ask_if_messages_should_stop(chat):
+    with chat.session_factory() as session:
+        session.get(Conversation, chat.id).state = "confirming"
+        session.get(ChatDraft, chat.id).action = "opt_out"  # the AI guessed an opt-out, and we asked
+        session.commit()
+    pass_time(chat, 9 * WAIT)
+    await check(chat)
+    assert reminders(chat) == 0

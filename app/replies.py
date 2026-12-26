@@ -212,6 +212,11 @@ _TEMPLATES = {
         "Demo try karne ke liye dhanyavaad! Aapne is ghante mein kaafi messages bheje hain. Kripya thodi der baad koshish karein. Aap STOP ab bhi bhej sakte hain.",
         "डेमो आज़माने के लिए धन्यवाद! आपने इस घंटे में काफ़ी मैसेज भेजे हैं। कृपया थोड़ी देर बाद कोशिश करें। आप STOP अब भी भेज सकते हैं।",
         "டெமோவை முயற்சித்ததற்கு நன்றி! இந்த ஒரு மணி நேரத்தில் நிறைய மெசேஜ்கள் அனுப்பியுள்ளீர்கள். சிறிது நேரம் கழித்து முயற்சிக்கவும். STOP என இப்போதும் அனுப்பலாம்."),
+    "confirm_opt_out": (
+        "Do you want us to stop sending you messages? Reply YES to stop them.",
+        "Kya aap chahte hain ki hum aapko messages bhejna band kar dein? Band karne ke liye HAAN likhein.",
+        "क्या आप चाहते हैं कि हम आपको मैसेज भेजना बंद कर दें? बंद करने के लिए हाँ लिखें।",
+        "உங்களுக்கு மெசேஜ் அனுப்புவதை நிறுத்த வேண்டுமா? நிறுத்த ஆம் என அனுப்புங்கள்."),
     "opted_out": (
         "You will not get any more messages from us.",
         "Ab aapko hamari taraf se koi message nahi aayega.",

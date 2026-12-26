@@ -24,6 +24,7 @@ class Settings:
     llm_api_key: str = ""     # empty = no AI fallback
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
+    llm_daily_limit: int = 90   # AI calls in any 24 hours, for the whole app
     console_user: str = ""      # the console stays closed until all three of these are set
     console_password: str = ""
     session_secret: str = ""    # signs the login cookie
@@ -57,6 +58,7 @@ def load_settings():
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         llm_base_url=os.getenv("LLM_BASE_URL") or Settings.llm_base_url,
         llm_model=os.getenv("LLM_MODEL") or Settings.llm_model,
+        llm_daily_limit=int(os.getenv("LLM_DAILY_LIMIT", "90")),
         console_user=os.getenv("CONSOLE_USER", ""),
         console_password=os.getenv("CONSOLE_PASSWORD", ""),
         session_secret=os.getenv("SESSION_SECRET", ""),

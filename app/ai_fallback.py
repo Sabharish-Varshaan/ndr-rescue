@@ -4,9 +4,11 @@ Used when our rules are unsure AND LLM_API_KEY is set. It can never say "yes", s
 confirm a change. Any problem (timeout, error, odd answer) counts as "still unsure".
 """
 
+import asyncio
 import json
 import logging
 import re
+import time
 
 import httpx
 
@@ -14,6 +16,7 @@ from app.language import normalize, word_pattern
 from app.safe_words import SAFE_WORDS
 
 logger = logging.getLogger(__name__)
+MIN_PAUSE_SECONDS = 60  # no calls for at least this long after a 429
 
 # "yes" is left out on purpose.
 AI_INTENTS = ("opt_out", "abuse", "discount", "rto", "prepaid", "address", "slot", "received", "who", "off_topic", "unsure")
@@ -60,29 +63,51 @@ def mask_text(text, shipment):
 
 
 class AiFallback:
-    def __init__(self, api_key, base_url, model, transport=None):
+    def __init__(self, api_key, base_url, model, daily_limit=90, transport=None, timeout=6.0, clock=time.monotonic):
+        self.daily_limit = daily_limit  # agent.py counts the calls in the database
         self._model = model
         self._url = base_url.rstrip("/") + "/chat/completions"
-        self._http = httpx.AsyncClient(headers={"Authorization": f"Bearer {api_key}"}, timeout=5.0, transport=transport)
+        self._timeout = timeout
+        self._clock = clock
+        self._paused_until = 0
+        self._http = httpx.AsyncClient(headers={"Authorization": f"Bearer {api_key}"}, timeout=timeout, transport=transport)
 
     async def close(self):
         await self._http.aclose()
 
+    def is_paused(self):
+        """True for a while after a 429 ("too many calls")."""
+        return self._clock() < self._paused_until
+
+    def _pause(self, response):
+        """Wait as long as the provider asks, but at least a minute."""
+        try:
+            seconds = float(response.headers["retry-after"])
+        except (KeyError, ValueError):
+            seconds = 0
+        self._paused_until = self._clock() + max(seconds, MIN_PAUSE_SECONDS)
+
     async def find_intent(self, text, shipment):
-        """Return one label from AI_INTENTS, or None if the AI did not help."""
+        """Return one label from AI_INTENTS, or None if the AI did not help. One try only, never a retry."""
         body = {
             "model": self._model,
             "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": mask_text(text, shipment)}],
-            "max_completion_tokens": 1000,  # includes the model's own reasoning
+            "reasoning_effort": "low",
+            "include_reasoning": False,  # we do not need its thoughts, only the label
+            "max_completion_tokens": 500,
             "response_format": {"type": "json_schema", "json_schema": {"name": "intent", "strict": True, "schema": {
                 "type": "object", "properties": {"intent": {"type": "string", "enum": list(AI_INTENTS)}},
                 "required": ["intent"], "additionalProperties": False}}},
         }
         try:
-            response = await self._http.post(self._url, json=body)
+            # httpx counts its timeout per step (connect, read, ...). wait_for limits the whole call.
+            response = await asyncio.wait_for(self._http.post(self._url, json=body), self._timeout)
+            if response.status_code == 429:
+                self._pause(response)
             response.raise_for_status()
             intent = json.loads(response.json()["choices"][0]["message"]["content"])["intent"]
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
-            logger.warning("AI fallback failed: %s", type(error).__name__)  # never the text or the key
+        except (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as error:
+            code = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else ""
+            logger.warning("AI fallback failed: %s %s", type(error).__name__, code)  # never the text or the key
             return None
         return intent if intent in AI_INTENTS and intent != "unsure" else None
