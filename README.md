@@ -60,8 +60,8 @@ Only `PHONE_HASH_SALT` is required. Real values never go into git.
 | `REMINDER_AFTER_MINUTES` | `120` | Wait before the one reminder, and again before the desk is flagged |
 | `CONSOLE_USER`, `CONSOLE_PASSWORD`, `SESSION_SECRET` | empty | All three are needed for the console. Without them only the console is off |
 | `EVAL_ENABLED` | `false` | Opens the two `/api/eval` endpoints. They have no login |
-| `LLM_ENABLED` | `false` | Turns on the AI fallback, if there is also a key. Off, because it failed our test (see [The AI test](#the-ai-test)) |
-| `LLM_API_KEY` | empty | The key for the AI provider |
+| `LLM_ENABLED` | `true` | The AI fallback, if there is also a key. `false` switches it off (see [The AI test](#the-ai-test)) |
+| `LLM_API_KEY` | empty | The key for the AI provider. Empty = rules only |
 | `LLM_BASE_URL`, `LLM_MODEL` | Groq, `openai/gpt-oss-120b` | Any OpenAI-compatible host |
 | `LLM_DAILY_LIMIT` | `90` | AI calls in any 24 hours, for the whole app. After that, rules only |
 | `DEMO_LIMIT_PER_HOUR` | `20` | Demo chats per hour, for all visitors together |
@@ -107,27 +107,36 @@ Every score is kept, including the bad first ones. Details are in the [build log
 - **Live:** `live_check.py` plays 5 chats on the deployed app and reads the real sandbox after each one: 5/5.
 
 ### The AI test
-On 26 December 2026 we tested the real AI (Groq, `openai/gpt-oss-120b`) on 25 new messages in 4 languages that the rules do not understand.
-The expected answers were committed to git before the first AI call (`93a09a6`). Run it with `scripts/run_ai_eval.py`.
+On 26 December 2026 we tested the real AI (Groq, `openai/gpt-oss-120b`) twice. Each round used 25 different messages in 4 languages that our rules do not understand.
+The expected answers were committed to git before the first AI call (round 1: `93a09a6`, round 2: `82d33d1`).
 
 | | Correct | Wrong | Asked again | Average time |
 |---|---|---|---|---|
-| Rules only | 4 | 0 | 21 | 0.01 s |
-| Rules + AI | 11 | 8 | 6 | 0.49 s |
+| Round 1, rules only | 4 | 0 | 21 | 0.01 s |
+| Round 1, rules + AI | 11 | **8** | 6 | 0.49 s |
+| Round 2, rules only | 4 | 0 | 21 | 0.01 s |
+| Round 2, rules + AI | 12 | **0** | 13 | 0.43 s |
 
-- **Decision: the AI stays off.** It fixed 7 messages but got 8 wrong. A clarifying question is better than a wrong answer.
-- "Correct" for the rules means the 4 messages where asking again *is* the right answer ("Let me think about it").
-- **Nothing was saved without a yes** in any of the 25 chats. A wrong key and a timeout both gave the normal clarifying question.
-- **A likely reason:** our privacy rule hides unknown words, so the AI often sees very little. One Tamil message arrived as only `[hidden]`.
-- It is a small test, one run, and 7 against 8 is close. It is enough to say "not proven", not "AI never helps".
+- **After round 1 the AI stayed off.** It fixed 7 messages but got 8 wrong.
+- **What we changed:** more everyday words the AI may see, only 7 labels (never abuse, STOP, yes or no), and "answer unsure if the important words are hidden".
+- **After round 2 the AI is on.** The rule was fixed before the test: at most 2 wrong, and more correct than the rules alone. We ran it once and changed nothing afterwards.
+- "Correct" for the rules means the 4 messages where asking again *is* the right answer.
+- **It helps some languages more than others.** Correct in round 2: English 6 of 7, Hinglish 3 of 7, Hindi 1 of 4, Tamil 2 of 7. The rest were asked again, not wrong.
+- **Nothing was saved without a yes** in any chat. A wrong key and a timeout both gave the normal clarifying question.
+- **Please read it with care.** 25 messages is a small test, and the same author (Claude Code) wrote the messages and the word list. The two rounds used different messages,
+  so they cannot be compared exactly, and we cannot say which change helped most. Real chats will show more: look for `source=ai` in the timeline.
+
+Run round 2 again with `scripts/run_ai_eval.py`. `scripts/check_safe_words.py` checks the word list against the client's 2,000 events (no overlap).
 
 ## Known limits
 - **No real messaging channel.** "Sending" means saving a message that the web chat shows.
 - **"Rescued" means a confirmed fix,** not a delivered parcel.
 - **One server process.** The rate limiter, the chat locks, the wrong-login counter and the visitor limit are in memory.
-- **The AI is off,** because it gave more wrong answers than it fixed. So a message the rules do not understand gets a clarifying question, then the desk.
-- **The rules can misread, not only miss.** While writing the AI test, 4 more messages were read wrongly as a delivery request, such as "My neighbour took it for me last night".
-  Nothing is saved without a yes, but the reply does not fit. Not fixed yet.
+- **The AI often stays unsure,** because it cannot see hidden words. Then the customer gets a clarifying question, and after two in a row, the desk.
+- **Some text leaves for the AI provider (Groq, USA):** only words from our own list, never in address chats. Groq says it keeps no messages by default, but may log
+  them for up to 30 days to look into errors or abuse ([source](https://console.groq.com/docs/your-data)).
+- **The rules can still misread new wordings.** "My neighbour took it" and "I'll think and tell you" are fixed by their general cause, but others will come.
+  Nothing is saved without a yes.
 - **One gap in hiding names from the AI:** a name that is also a normal word, like "Good", is hidden only after a phrase like
   "my name is", or when it is the name on the parcel. No name in the client's 2,000 events is such a word.
 - **Real landmarks like "Discount Store" are refused,** because our confirmation would repeat the word.
@@ -138,8 +147,8 @@ The expected answers were committed to git before the first AI call (`93a09a6`).
 - **Message hours** (when we may write to customers) are not limited. To agree with the client.
 
 ## AI usage log (draft, please check)
-**AI in the product:** connected to Groq and tested, but switched off after the test. It only names an intent when our rules are unsure. It cannot write to
-the TMS, say yes for a customer, or write a reply. The live app uses our rules only.
+**AI in the product:** Groq, switched on after its second test. It only names an intent when our rules are unsure. It cannot write to
+the TMS, say yes for a customer, or write a reply. The live app has the key.
 
 **AI used to build it:** Claude Code, with Claude Opus 5.5 selected at the start and Claude Opus 5.6 from 25 December.
 It wrote code, tests and docs from my instructions. I approved the plans and corrected them. Taken from the session history and git:
@@ -152,6 +161,7 @@ It wrote code, tests and docs from my instructions. I approved the plans and cor
 | 25 Dec | 15 tough conversations, live check | I wrote the 15 cases and asked for tests first, so the 8/15 score is honest |
 | 25 Dec | Console, customer chat, outreach, reminders | Old chats count as eval, no reminders in eval chats, "Check again" with the same key |
 | 25-26 Dec | Message limits, safety audit, privacy, docs | Never send a typed name or address to the AI, refuse landmarks that sound like promises |
-| 26 Dec | Connected the product to Groq, tested it on 25 messages | Fix the expected answers first, and leave the AI off if it does more harm than good |
+| 26 Dec | Connected the product to Groq, tested it on 25 messages: off | Fix the expected answers first, and leave the AI off if it does more harm than good |
+| 26 Dec | Fixed the misread messages, tested the AI on 25 new ones: on | At most 2 wrong and more correct than the rules, or it stays off. No tuning after the results |
 
 Mistakes the AI made are in the [build log](docs/build-log.md), marked "Bug (mine)".

@@ -147,3 +147,16 @@
   every answer was "unsure", so they do not change the result.
 - **Not done on purpose:** we did not change the prompt or the word list and test again on the same 25 messages. That would only fit the test.
 - **Found, not fixed:** the rules read "My neighbour took it for me last night", "Where did this message come from?" and two Tamil messages as a delivery request.
+  (Correction: only one of the Tamil messages was misread. "I am out of town, deliver after I come back" really is a delivery request. So 3 misreads, not 4.)
+
+## 2026-12-26: the misread messages, and the second AI test
+- **Bug:** "My neighbour took it for me last night" was read as a delivery request, because of "night". **Fix:** `TAKEN_BY_OTHER` looks for a person near the customer plus
+  a verb in the past. "My son will take it", "leave it with the guard" and "if my wife took it" do not match. The desk is flagged, nothing is written.
+- **Bug:** "I will tell you tomorrow" was read as "deliver tomorrow", and "I'll think and tell you" was not understood. **Fix:** a new intent `wait`. The day after "tell you" belongs
+  to "tell". If the rest of the message has a day, a slot or a delivery request, that wins.
+- **Bug:** Tamil "வாங்க" (please come) also matched "வாங்கி" (bought, took), and "come" matched "where did this message come from". **Fix:** both patterns are narrower.
+- **Bug (mine), caught by a test:** the first pattern missed "I'll", because our matcher needs a gap before the word and "'ll" has none.
+- **Removed:** the "do you want us to stop?" question. The AI can no longer suggest an opt-out, so nothing used it.
+- **Word list:** 862 to 2,042 words. Words that are also names or address parts were taken out by hand (Mani, Magan, Nana, Bina, Vera, bank). No overlap with the 2,000 events.
+- **Test messages:** my first draft was thrown away before any AI call, because some lines were translations of each other or close to the old 25.
+- **Second test:** answers and the on/off rule committed first (`82d33d1`). 12 correct, 0 wrong, 13 asked again, 0.43 s on average. It passed, so the AI is on. One run, no tuning after it.
