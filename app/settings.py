@@ -21,7 +21,8 @@ class Settings:
     poll_page_delay_seconds: float
     poll_per_page: int
     eval_enabled: bool = False
-    llm_api_key: str = ""     # empty = no AI fallback
+    llm_enabled: bool = False  # off: in our test the AI gave more wrong answers than it fixed
+    llm_api_key: str = ""      # the AI needs this too
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
     llm_daily_limit: int = 90   # AI calls in any 24 hours, for the whole app
@@ -55,6 +56,7 @@ def load_settings():
         poll_page_delay_seconds=float(os.getenv("POLL_PAGE_DELAY_SECONDS", "4")),
         poll_per_page=int(os.getenv("POLL_PER_PAGE", "100")),
         eval_enabled=_bool(os.getenv("EVAL_ENABLED", "false")),
+        llm_enabled=_bool(os.getenv("LLM_ENABLED", "false")),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         llm_base_url=os.getenv("LLM_BASE_URL") or Settings.llm_base_url,
         llm_model=os.getenv("LLM_MODEL") or Settings.llm_model,

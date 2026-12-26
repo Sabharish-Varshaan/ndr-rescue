@@ -54,13 +54,14 @@ async def lifespan(app):
         with session_factory() as session:
             own_tenant_id = repository.get_or_create_tenant(session, settings.tms_api_key).id
     ai = None  # rules only
-    if settings.llm_api_key:
+    if settings.llm_enabled and settings.llm_api_key:
         ai = AiFallback(settings.llm_api_key, settings.llm_base_url, settings.llm_model, settings.llm_daily_limit)
 
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.clients = clients
     app.state.own_tenant_id = own_tenant_id
+    app.state.ai = ai
     app.state.login_guard = auth.LoginGuard()
     app.state.tms_timeline = TmsTimeline()
     app.state.visitor_limit = VisitorLimit(settings.demo_messages_per_visitor)

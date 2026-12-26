@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from app.address import may_hold_address
 from app.ai_fallback import AI_INTENTS, PROMPT, AiFallback, mask_text
+from app.main import app
 from app.models import ChatDraft, Conversation, Event
 from app.safe_words import SAFE_WORDS
 from app.understand import understand
@@ -243,3 +244,9 @@ def test_the_unclear_messages_are_unclear_to_the_rules():
     assert len(lines) == 25
     for line in lines:
         assert understand(line["text"], date(2026, 12, 28)).intent == "unsure" and not may_hold_address(line["text"])
+
+
+@pytest.mark.parametrize("enabled, key, is_on", [(False, "a-key", False), (True, "", False), (True, "a-key", True)])
+def test_the_ai_needs_the_switch_and_a_key(open_app, enabled, key, is_on):
+    open_app(llm_enabled=enabled, llm_api_key=key)
+    assert (app.state.ai is not None) is is_on

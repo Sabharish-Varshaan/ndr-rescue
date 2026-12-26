@@ -31,7 +31,7 @@ We pay for every chat, also for the ones that fail. That is why a low rescue rat
 | Messages per chat | 2.72 | **Measured:** 817 messages from us in the 300 sample chats. `scripts/run_eval.py` prints it |
 | Price per message | ₹0.115 | WhatsApp India price for a utility and for a service message, from 1 October 2026 ([Business Standard](https://www.business-standard.com/world-news/whatsapp-business-pricing-changes-from-today-what-indian-firms-should-know-126100100165_1.html)) |
 | GST | 18% | **Assumption** |
-| AI | ₹0 | `LLM_API_KEY` is not set on the live app, so there are no AI calls |
+| AI | ₹0 | The AI is switched off (`LLM_ENABLED=false`), because it gave more wrong answers than it fixed in our [test](../README.md#the-ai-test) |
 
 ## Assumptions to confirm
 1. **CONFIRM the price on Meta's own rate card.** News reports say ₹0.115, but two WhatsApp resellers
@@ -57,7 +57,7 @@ Today the app uses a web chat, so it pays no message price at all. This page is 
 |---|---|
 | Hosting, ₹ per month | **CONFIRM** from the Railway bill (app and database) |
 | Desk time: chats taken over × minutes × ₹ per minute | Chats: `HUMAN_TAKEOVER` events. Minutes and pay: **CONFIRM** with the client |
-| AI, if it is turned on: calls × tokens × price | **CONFIRM** from the provider's usage and price pages. Our code caps the output at 1,000 tokens per call |
+| AI, if it is turned on: calls × tokens × price | **Measured:** 399 input and 56 output tokens per call on average. Groq's page shows $0.33 and $0.71 per million tokens ([source](https://console.groq.com/docs/model/openai/gpt-oss-120b), read on 26 December 2026), so about $0.17 per 1,000 calls. **CONFIRM** the price and the dollar rate. With our cap of 90 calls a day, that is at most about $0.02 a day |
 
 The more parcels are rescued, the smaller the hosting share of each one. Message and desk cost grow with the number of chats.
 

@@ -60,8 +60,10 @@ Only `PHONE_HASH_SALT` is required. Real values never go into git.
 | `REMINDER_AFTER_MINUTES` | `120` | Wait before the one reminder, and again before the desk is flagged |
 | `CONSOLE_USER`, `CONSOLE_PASSWORD`, `SESSION_SECRET` | empty | All three are needed for the console. Without them only the console is off |
 | `EVAL_ENABLED` | `false` | Opens the two `/api/eval` endpoints. They have no login |
-| `LLM_API_KEY` | empty | Turns on the AI fallback. Empty = rules only |
+| `LLM_ENABLED` | `false` | Turns on the AI fallback, if there is also a key. Off, because it failed our test (see [The AI test](#the-ai-test)) |
+| `LLM_API_KEY` | empty | The key for the AI provider |
 | `LLM_BASE_URL`, `LLM_MODEL` | Groq, `openai/gpt-oss-120b` | Any OpenAI-compatible host |
+| `LLM_DAILY_LIMIT` | `90` | AI calls in any 24 hours, for the whole app. After that, rules only |
 | `DEMO_LIMIT_PER_HOUR` | `20` | Demo chats per hour, for all visitors together |
 | `DEMO_MESSAGES_PER_CHAT` | `40` | Customer messages in one demo chat |
 | `DEMO_MESSAGES_PER_VISITOR` | `60` | Customer messages per visitor per hour, over all demo chats |
@@ -104,11 +106,28 @@ Every score is kept, including the bad first ones. Details are in the [build log
   They run on a fake TMS with rules only (no AI).
 - **Live:** `live_check.py` plays 5 chats on the deployed app and reads the real sandbox after each one: 5/5.
 
+### The AI test
+On 26 December 2026 we tested the real AI (Groq, `openai/gpt-oss-120b`) on 25 new messages in 4 languages that the rules do not understand.
+The expected answers were committed to git before the first AI call (`93a09a6`). Run it with `scripts/run_ai_eval.py`.
+
+| | Correct | Wrong | Asked again | Average time |
+|---|---|---|---|---|
+| Rules only | 4 | 0 | 21 | 0.01 s |
+| Rules + AI | 11 | 8 | 6 | 0.49 s |
+
+- **Decision: the AI stays off.** It fixed 7 messages but got 8 wrong. A clarifying question is better than a wrong answer.
+- "Correct" for the rules means the 4 messages where asking again *is* the right answer ("Let me think about it").
+- **Nothing was saved without a yes** in any of the 25 chats. A wrong key and a timeout both gave the normal clarifying question.
+- **A likely reason:** our privacy rule hides unknown words, so the AI often sees very little. One Tamil message arrived as only `[hidden]`.
+- It is a small test, one run, and 7 against 8 is close. It is enough to say "not proven", not "AI never helps".
+
 ## Known limits
 - **No real messaging channel.** "Sending" means saving a message that the web chat shows.
 - **"Rescued" means a confirmed fix,** not a delivered parcel.
 - **One server process.** The rate limiter, the chat locks, the wrong-login counter and the visitor limit are in memory.
-- **The AI is off on the live app.** When it is on, it sees very little: unknown words are hidden, so it often stays unsure, and the customer gets a question instead.
+- **The AI is off,** because it gave more wrong answers than it fixed. So a message the rules do not understand gets a clarifying question, then the desk.
+- **The rules can misread, not only miss.** While writing the AI test, 4 more messages were read wrongly as a delivery request, such as "My neighbour took it for me last night".
+  Nothing is saved without a yes, but the reply does not fit. Not fixed yet.
 - **One gap in hiding names from the AI:** a name that is also a normal word, like "Good", is hidden only after a phrase like
   "my name is", or when it is the name on the parcel. No name in the client's 2,000 events is such a word.
 - **Real landmarks like "Discount Store" are refused,** because our confirmation would repeat the word.
@@ -119,8 +138,8 @@ Every score is kept, including the bad first ones. Details are in the [build log
 - **Message hours** (when we may write to customers) are not limited. To agree with the client.
 
 ## AI usage log (draft, please check)
-**AI in the product:** optional, off without `LLM_API_KEY`. It only names an intent when our rules are unsure. It cannot write to
-the TMS, say yes for a customer, or write a reply. **The key is not set on the live app yet**, so the live app uses our rules only.
+**AI in the product:** connected to Groq and tested, but switched off after the test. It only names an intent when our rules are unsure. It cannot write to
+the TMS, say yes for a customer, or write a reply. The live app uses our rules only.
 
 **AI used to build it:** Claude Code, with Claude Opus 5.5 selected at the start and Claude Opus 5.6 from 25 December.
 It wrote code, tests and docs from my instructions. I approved the plans and corrected them. Taken from the session history and git:
@@ -133,5 +152,6 @@ It wrote code, tests and docs from my instructions. I approved the plans and cor
 | 25 Dec | 15 tough conversations, live check | I wrote the 15 cases and asked for tests first, so the 8/15 score is honest |
 | 25 Dec | Console, customer chat, outreach, reminders | Old chats count as eval, no reminders in eval chats, "Check again" with the same key |
 | 25-26 Dec | Message limits, safety audit, privacy, docs | Never send a typed name or address to the AI, refuse landmarks that sound like promises |
+| 26 Dec | Connected the product to Groq, tested it on 25 messages | Fix the expected answers first, and leave the AI off if it does more harm than good |
 
 Mistakes the AI made are in the [build log](docs/build-log.md), marked "Bug (mine)".

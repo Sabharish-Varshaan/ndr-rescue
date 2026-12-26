@@ -135,3 +135,14 @@
   and `pick_offered_day` reads short answers.
 - **Bug:** asking for the same impossible day again and again never reached a person. **Fix:** the desk is flagged at the third time in a row. The bot keeps offering days.
 - **Measured:** 817 messages from us in the 300 sample chats, 2.72 per chat. Used in `docs/cost.md`.
+
+## 2026-12-26: the AI fallback, tested for real and left off
+- **Danger found before turning it on:** at the "is this correct?" step, an AI guess like "slot" or "rto" counted as the customer repeating the request, and saved it
+  without a yes. **Fix:** a guess never confirms. It only makes us ask again. The live app never had a key, so this never happened to anyone.
+- **New rules:** a guessed opt-out is asked first, 6 seconds in total, no retry, a pause after a 429, at most 90 calls in 24 hours (counted in the database).
+- **Test:** 25 messages the rules do not understand, expected answers committed first (`93a09a6`). Rules only: 4 correct, 0 wrong, 21 asked again.
+  Rules + AI: 11 correct, 8 wrong, 6 asked again, 0.49 s on average. It fixed 7 and broke 8, so it is off: `LLM_ENABLED=false`.
+- **Checked:** 2 of the 25 calls failed with HTTP 400 (`tool_use_failed`): the model tried to call a tool instead of answering. When we repeated those two messages,
+  every answer was "unsure", so they do not change the result.
+- **Not done on purpose:** we did not change the prompt or the word list and test again on the same 25 messages. That would only fit the test.
+- **Found, not fixed:** the rules read "My neighbour took it for me last night", "Where did this message come from?" and two Tamil messages as a delivery request.

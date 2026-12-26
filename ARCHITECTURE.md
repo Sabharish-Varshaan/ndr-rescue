@@ -24,7 +24,7 @@ flowchart LR
         Poller --> Client
     end
 
-    Mask -. "only if rules are unsure" .-> LLM["AI provider, optional"]
+    Mask -. "only if rules are unsure" .-> LLM["AI provider, switched off"]
     Client --> TMS["Dellivery TMS"]
     Agent --> DB[("Postgres")]
     Writes --> DB
@@ -38,6 +38,7 @@ A customer in a chat about a missed delivery writes "kal shaam".
 3. The message is saved. If this customer said STOP before, we stop here and stay silent.
 4. `understand.py` turns the text into one intent with our own rules: here a slot, tomorrow evening.
    Only if the rules are unsure, and the message cannot hold an address, may the AI name the intent.
+   The AI is switched off today, so the customer gets a clarifying question instead.
 5. `slots.py` checks the date: today to 3 days ahead in Indian time, never a Sunday.
 6. The draft is saved, and the bot asks "is this correct?" in the customer's language. **Nothing is in the TMS yet.**
 7. The customer writes "haan". `writes.py` saves a `tms_writes` row with a new idempotency key, and only then calls the TMS.
@@ -112,10 +113,23 @@ sequenceDiagram
 
 Limits: the desk sees names and addresses, because it needs them. The database stores them in plain text, and nothing deletes old data yet.
 
+## The AI fallback
+It is built, tested with the real provider, and **switched off** (`LLM_ENABLED=false`). On 25 unclear messages it fixed 7 and got 8 wrong
+([results](README.md#the-ai-test)). If it is turned on later, these rules hold:
+
+| Rule | How |
+|---|---|
+| It only names an intent | It must pick one label from a fixed list, as JSON |
+| It never confirms anything | A guess at the "is this correct?" step only repeats the question |
+| It never opts anyone out | We ask "do you want us to stop?" first. A real STOP is read by the rules and works at once |
+| It never blocks the chat | 6 seconds at most, no retry. Any problem gives the clarifying question |
+| It respects the provider's limits | After a 429 it pauses for as long as the provider asks, at least a minute. At most 90 calls in 24 hours, counted in the database |
+
 ## Trade-offs
 | We chose | Instead of | We gain | We pay |
 |---|---|---|---|
 | Rules first, AI only as a helper | AI for every message | Same answer every time, no address leaves us, no AI cost when the rules are sure | New wordings need new rules |
+| AI switched off after a test | Turning it on and hoping | No wrong guesses | More clarifying questions, and more chats for the desk |
 | Fixed reply templates | AI-written replies | No accidental promises | Less natural talk |
 | A list of allowed words | A list of names to hide | An unknown name is hidden by default | The AI gets less to work with |
 | Polling every 5 minutes | Webhook | No lost NDRs | Up to 5 minutes later, plus the time of the poll |
