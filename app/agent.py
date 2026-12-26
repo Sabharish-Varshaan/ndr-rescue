@@ -224,6 +224,11 @@ class ChatAgent:
             conversation.state, conversation.outcome = "closed", "received"
             turn.flag_desk("customer says already received")
             turn.say("received")
+        elif intent == "wait":  # "let me think": no pressure, and the draft stays
+            if conversation.state == "done":
+                self._ask_again(turn)
+            else:
+                turn.say("wait")
         elif intent == "who":
             turn.say("who_we_are", brand=turn.shipment.brand or "")
             self._ask_again(turn)

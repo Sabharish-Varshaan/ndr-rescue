@@ -161,6 +161,11 @@ _TEMPLATES = {
         "Batane ke liye dhanyavaad. Hamare record mein yeh parcel abhi deliver nahi hua hai, isliye maine hamari team ko check karne ko kaha hai. Kuch badla nahi gaya hai.",
         "बताने के लिए धन्यवाद। हमारे रिकॉर्ड में यह पार्सल अभी डिलीवर नहीं हुआ है, इसलिए मैंने हमारी टीम को जाँचने को कहा है। कुछ बदला नहीं गया है।",
         "தெரிவித்ததற்கு நன்றி. எங்கள் பதிவில் இந்த பார்சல் இன்னும் டெலிவரி ஆகவில்லை, எனவே சரிபார்க்க எங்கள் குழுவிடம் சொல்லியுள்ளேன். எதுவும் மாற்றப்படவில்லை."),
+    "wait": (
+        "No problem, take your time. Message us here when you are ready.",
+        "Koi baat nahi, aap aaram se sochiye. Jab aap taiyaar hon, yahan message kar dijiye.",
+        "कोई बात नहीं, आप आराम से सोचिए। जब आप तैयार हों, यहाँ मैसेज कर दीजिए।",
+        "பரவாயில்லை, நிதானமாக யோசியுங்கள். நீங்கள் தயாரானதும் இங்கே மெசேஜ் செய்யுங்கள்."),
     "clarify": (
         "Sorry, I did not understand that.",
         "Maaf kijiye, main samajh nahi paya.",

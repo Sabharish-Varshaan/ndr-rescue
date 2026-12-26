@@ -1,6 +1,6 @@
 """Turn one customer message into one intent, using our own rules (no AI).
 
-Order: STOP -> full address -> already received -> return -> discount -> prepaid -> address -> slot -> soft "don't want"
+Order: STOP -> full address -> already received -> return -> discount -> prepaid -> address -> needs time -> slot -> soft "don't want"
 -> who are you -> abuse -> off-topic -> yes / no -> unsure.
 Abuse comes after every request, so "useless service, return it" is handled as a return.
 """
@@ -90,10 +90,30 @@ RECEIVED = (
     r"வந்து ?(?:விட்டது|டுச்சு|ருச்சு)", r"வந்தாச்சு", r"கிடைத்து ?விட்டது", r"கிடைச்சி\w*", r"கிடைத்தது", r"வாங்கிட்டேன்",
     r"van(?:dh|th)(?:u?du?ch\w*|a+chu|uruch\w*)", r"kedach\w*|kidaich\w*",
 )
+# "My neighbour took it": a person near the customer + a verb in the PAST. "My son will take it" is not a match.
+_THEIR_PERSON = (r"(?:(?:next ?door )?neighbou?rs?|husband|wife|son|daughter|brother|sister|mother|father|mom|mum|mummy|dad|papa|parents|family|uncle|aunt(?:y|ie)?|"
+                 r"cousin|friend|room ?mate|flat ?mate|colleague|maid|watch ?man|(?:security )?guard|security|reception(?:ist)?)")
+_HI_PERSON = (rf"(?:{_THEIR_PERSON}|padosi|padosan|biwi|pati|patni|bhai|behe?n|bete|beta|beti|maa|pitaji|chacha|dost|chowkidar|ghar ?wal[oe]n?|"
+              r"पडोसी|पडोसन|पति|पत्नी|बीवी|भाई|बहन|बेटे|बेटी|मम्मी|मां|माँ|पापा|पिताजी|चाचा|दोस्त|गार्ड|चौकीदार|वॉचमैन|घर ?वालों)(?: (?:ji|जी))?")
+_TA_PERSON = (rf"(?:{_THEIR_PERSON}|(?:amma|appa|thambi|anna|akka|pakkathu ve+t+u?)\w*|"
+              r"(?:கணவர்|மனைவி|அம்மா|அப்பா|தம்பி|அண்ணன்|அண்ணா|அக்கா|தங்கை|மகன்|மகள்|நண்பர்|வாட்ச்மேன்|செக்யூரிட்டி|பக்கத்து வீட்ட)[^ ,.?!]*)")
+_PARCEL = r"(?:it|this|that|(?:the|my|our) (?:parcel|order|package|delivery|box))"
+# Up to 4 words in between, but not a "no", and not another thing than the parcel.
+_BETWEEN = r"(?:(?!nahin? |नहीं |paise |paisa |cash |phone |पैसे |फोन |பணம்|இல்ல)[^ ,.?!]+ ){0,4}"
+TAKEN_BY_OTHER = (
+    rf"{_THEIR_PERSON}(?: (?:has|have|had|already|just|downstairs))* (?:took|taken|collected|got|accepted|picked(?: up)?|has|have|kept) {_PARCEL}(?! back)",
+    rf"(?:was|were|got|been|have|had|has|already|they|he) (?:handed|given|gave|delivered|left)(?: {_PARCEL})?(?: over)? (?:to|with) (?:my |our |the )?{_THEIR_PERSON}",
+    rf"{_HI_PERSON} (?:ne|ने) {_BETWEEN}(?:le li(?:ya)?|le rakha|rakh li(?:ya)?|(?:receive|collect) kar? ?li?ya|ले लिया|ले ली|ले रखा|रख लिया|लिया था)",
+    rf"{_HI_PERSON} (?:ko|को) {_BETWEEN}(?:de di(?:ya)?(?! kar)|diya tha|de gaye|दे दिया|दे दी|दिया था|दे गए)",
+    rf"{_TA_PERSON} {_BETWEEN}(?:வாங்கி ?(?:ட்ட|க்கிட்ட|க்கொண்ட|விட்ட|வைத்த|வச்ச|கொண்ட)|வாங்கின(?!ால)|எடுத்து ?(?:ட்ட|க்கிட்ட|க்கொண்ட|விட்ட)|"
+    r"va+ngi(?:t+a|kit+a|na(?!l))\w*|eduthu?(?:t+a|kit+a)\w*)",
+)
 NOT_RECEIVED = (r"(?:not|never|haven't|have not|hasn't|didn't|did not|yet to be|wasn't|isn't)(?: (?:yet|been|even|still|have))* (?:received?|recieved|got|get|delivered)",
                 r"(?:parcel|order|saman|delivery)(?: \w+)? nahin? (?:mila|mili|aaya|aayi)", r"(?:पार्सल|ऑर्डर|सामान)(?: \S+)? नहीं (?:मिला|मिली|आया|आई)",
                 r"பார்சல் (?:இன்னும் )?(?:வரவில்லை|வரல|கிடைக்கவில்லை|கிடைக்கல)")
 ASKS_WHO = (
+    r"(?:where|how|why) (?:did|does|is|has) (?:this|that|the|your)(?: (?:message|msg|sms|text|link))? (?:come|coming) (?:from|to me)",
+    r"(?:message|msg|sms) (?:kahan|kaha|kidhar) se", r"(?:मैसेज|मेसेज|संदेश) (?:कहां|कहाँ|किधर) से",
     r"who (?:are you|r u|is this|is it)", r"are you (?:a |an )?(?:bot|robot|real|human|genuine|person|ai)", r"which company",
     r"(?:where|how) did you get my (?:number|details)", r"scam\w*", r"(?:is|are) (?:this|it|you) (?:real|genuine|fake|legit)",
     r"(?:aap|tum|ye|yeh) (?:log )?kaun", r"kaun (?:ho|bol\w*|hain?)(?! jeet)", r"(?:आप|तुम|ये|यह) (?:लोग )?कौन", r"कौन (?:हो|हैं|बोल)", r"स्कैम",
@@ -101,16 +121,37 @@ ASKS_WHO = (
 )
 SCAM_QUESTION = ("frauds?", "fake", "genuine", "legit", "asli", "धोखा", "फ्रॉड", "फर्जी", "ஏமாற்று")  # an insult as a statement, a fair worry as a question
 
+# ---------- needs time: thinking, asking someone, or "I will tell you later" ----------
+# The day in "I will tell you tomorrow" belongs to "tell", so it is part of the match and not a delivery day.
+_WHEN = r"(?: (?:by|in the|on|again|later|soon|today|tonight|tomorrow|morning|afternoon|evening))*"
+_HI_WHEN = r"(?:(?:kal|parso|aaj|abhi|phir|subah|shaam|baad mein|tak|ko|कल|परसों|आज|अभी|फिर|सुबह|शाम|बाद में|तक|को) )*"
+_TA_WHEN = r"(?:(?:நாளை|இன்று|பிறகு|அப்புறம்|மாலை|காலை)[^ ]* |(?:na+la\w*|apparam|apuram) )*"
+NEEDS_TIME = (
+    r"let me (?:think|see|check|decide|ask|confirm)", r"(?:will|(?:i|we)'ll|need to|have to|want to|still|am|i'm) (?:think(?:ing)?|decid(?:e|ing))",
+    rf"(?:will|(?:i|we)'ll) (?:let you know|tell you(?! (?:what|why|how|about|that))|inform you|update you|get back(?: to you)?){_WHEN}",
+    r"(?:will|(?:i|we)'ll|need to|have to) (?:ask|check with|talk to|discuss with) (?:my|our|the) \w+",
+    r"(?:need|want|give (?:me|us)) (?:(?:some|a|little|bit|of|more) )*time", r"(?:not|haven't|didn't) (?:yet )?(?:sure|decided?)(?: yet)?",
+    r"(?:ask|message|msg|text) me (?:again )?(?:later|after some time)", r"not now",
+    r"soch(?: ?(?:ke|kar))", r"sochn[ae] (?:do|dijiye|hai|padega|ka)", r"soch(?:u+ng[ai]|enge|ta|ti|te)", r"soch rah[aie]", r"pu+ch ?(?:ke|kar)",
+    rf"{_HI_WHEN}bata(?:u+ng[ai]|o+ng[ai]|enge|(?:ta|ti|te) (?:hoon|hun|hu|hain))", r"dekh(?:te hain?|enge)", r"pakka nahin?",
+    r"(?:thoda|thodi|kuch|aur) (?:sa )?(?:time|samay|waqt|der) (?:do|de do|dijiye|chahiye|lagega)", r"abhi nahin?(?= ?(?:[,.!?]|$))",
+    r"सोच ?(?:कर|के|ना|ने|ता|ती|ते|ूंगा|ूंगी|ूँगा|ूँगी|ेंगे| रहा| रही)", r"पूछ ?(?:कर|के)", r"देखते हैं", r"देखेंगे", r"कह नहीं सकत[ाेी]",
+    rf"{_HI_WHEN}बता(?:ऊंगा|ऊंगी|ऊँगा|ऊँगी|एंगे|एँगे|(?:ता|ती|ते) (?:हूं|हूँ|हैं))", r"पक्का नहीं", r"अभी नहीं(?= ?(?:[,.!?]|$))",
+    r"(?:थोडा|थोडी|कुछ|और) (?:सा )?(?:समय|वक्त|टाइम|देर) (?:दो|दे दो|दें|दीजिए|दीजिये|चाहिए|लगेगा)",
+    r"யோசி", rf"{_TA_WHEN}சொல்(?:கிறேன்|றேன்|லுறேன்|லுகிறேன்)", r"(?:கொஞ்சம்|சிறிது) (?:நேரம்|டைம்|அவகாசம்) (?:கொடு|குடு|தா|வேண்டும்|வேணும்)",
+    r"முடிவு (?:செய்யவில்லை|பண்ணல)", r"yosi\w*", rf"{_TA_WHEN}sol(?:lu)?(?:ki)?re+n", r"konja?m (?:time|neram) (?:kudu\w*|venum|vendum|tha\w*)",
+)
+
 # ---------- the rest ----------
-DELIVER = ("deliver(?: it)?", "send(?: it)?", "bring(?: it)?", "come", "reattempt", "re-attempt", "try again", "want (?:it|the parcel|my (?:parcel|order))",
+DELIVER = ("deliver(?: it)?", "send(?: it)?", "bring(?: it)?", "(?<!this )(?<!message )come(?! from)", "reattempt", "re-attempt", "try again", "want (?:it|the parcel|my (?:parcel|order))",
            "still want", "bhej\\w*", "bhijwa\\w*", "aa ?jao", "aa ?jana", "aana", "aao", "le aao", "chahiye", "laao",
            "भेज", "भेजो", "भेजना", "भेजिए", "भिजवा", "आ जाइए", "आ जाओ", "आना", "आइए", "चाहिए", "ले आओ",
            # "my son ordered it, I'll take it": accepting the parcel
            r"(?:i'll|i will|we'll|we will|can|will) (?:take|accept|receive|keep|collect) (?:it|this|the)",
            r"(?:le|rakh) (?:lu+nga|lungi|loonga|lenge|leta|lete)", r"(?:ले|रख) (?:लूंगा|लूँगा|लूंगी|लूँगी|लेंगे|लूं)",
            r"(?:எடுத்து|வாங்கி)க்?(?:கிறேன்|கொள்கிறேன்|குறேன்|கறேன்)",
-           r"va+nga", r"va+ngi\w*", r"eduth\w*", r"kondu va\w*", r"anuppu\w*", r"ven[ud]\w*m",
-           "அனுப்பு", "வாருங்கள்", "வாங்க", "கொண்டு வா", "வேண்டும்", "வேணும்", "டெலிவரி")
+           r"va+nga", r"va+ngi(?!t|n|v|kit)\w*", r"eduth\w*", r"kondu va\w*", r"anuppu\w*", r"ven[ud]\w*m",
+           "அனுப்பு", "வாருங்கள்", "வாங்க(?!ி)", "வாங்கி(?:ப்|க்கொள்)", "கொண்டு வா", "வேண்டும்", "வேணும்", "டெலிவரி")
 ABUSE = ("idiots?", "useless", "stupid", "wast(?:e|ing) my time", "go to hell", "worst", "shut up", "bloody", "nonsense", "fuck\\w*",
          "bullshit", "shit", "cheaters?", "frauds?", "thieves", "pathetic", "moron\\w*", "bastard\\w*", "get lost",
          "bekaa?r", "pagal", "dima+g (?:mat|kharab)", "bakwas", "ghatiya", "chor", "saa?le", "kutte", "harami\\w*", "chutiy\\w*", "madarch\\w*",
@@ -171,7 +212,16 @@ def is_plain_no(text):
     return any(word in NO_WORDS for word in words) and all(word in NO_WORDS or word in NO_FILLERS for word in words)
 
 
-def _find_request(text, raw_text, meaning, in_address):
+def _needs_time(text, today):
+    """True for "let me think" or "I will tell you tomorrow", if the rest of the message has no day, slot or delivery request."""
+    rest = word_pattern(NEEDS_TIME).sub(" , ", text)
+    if rest == text or has_word(rest, DELIVER):
+        return False
+    slot = read_slot(rest, today)
+    return not (slot.days or slot.slots)
+
+
+def _find_request(text, raw_text, meaning, in_address, today):
     """Return the request intent in this message, or None."""
     parts, slot = meaning.address, meaning.slot
     if parts.is_full():
@@ -180,6 +230,8 @@ def _find_request(text, raw_text, meaning, in_address):
     not_received = has_word(text, NOT_RECEIVED)
     if has_word(text, RECEIVED) and not not_received:
         return "received"  # before returns: a delivered parcel cannot be turned back by us
+    if has_word(text, TAKEN_BY_OTHER) and not not_received and "?" not in raw_text and not has_word(text, ("if", "agar", "अगर")):
+        return "received"  # "my neighbour took it"
 
     # Take out the negated phrases first, so "don't return it" cannot match "return".
     without_keep = word_pattern(KEEP_PARCEL).sub(" , ", text)
@@ -201,6 +253,8 @@ def _find_request(text, raw_text, meaning, in_address):
         return "prepaid"
     if looks_like_address(raw_text, parts) or (in_address and parts.found() and not slot.found()):
         return "address"
+    if _needs_time(text, today):
+        return "wait"  # before slot: "I will tell you tomorrow" does not ask for a delivery tomorrow
 
     off_topic = has_word(text, OFF_TOPIC) and not slot.slots and not has_word(text, DELIVER)
     if slot.found() and not off_topic:
@@ -235,7 +289,7 @@ def understand(raw_text, today, in_address=False, confirming=False):
         meaning.intent = "no"
         return meaning
 
-    request = _find_request(text, raw_text, meaning, in_address)
+    request = _find_request(text, raw_text, meaning, in_address, today)
     if request:
         meaning.intent = request
     elif has_stop_sentence(text):
