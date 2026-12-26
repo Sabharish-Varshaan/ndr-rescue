@@ -154,17 +154,19 @@ Run round 2 again with `scripts/run_ai_eval.py`. `scripts/check_safe_words.py` c
 the TMS, say yes for a customer, or write a reply. The live app has the key.
 
 **AI used to build it:** Claude Code, with Claude Opus 5.5 selected at the start and Claude Opus 5.6 from 25 December.
-It wrote code, tests and docs from my instructions. I approved the plans and corrected them. Taken from the session history and git:
+It wrote code, tests and docs from the instructions I gave it. I approved its plans and sent the corrections. Taken from the session history and git:
 
-| Date | What the AI did | What I decided or corrected |
+| Date | What the AI did | Instructions and corrections I gave (some suggested by Claude, see below) |
 |---|---|---|
 | 23 Dec | Explored the TMS sandbox, built the TMS client | 28 calls a minute instead of 30, check date **and** slot in the read-back, cap the 429 retries |
 | 23 Dec | Database, poller, Railway files | A table for TMS keys, STOP list per tenant instead of global, compare the body before reusing a key |
 | 25 Dec | Chat agent, 300-chat eval | "stop" inside an address is not an opt-out, "don't return it" is not a return, a request wins over abuse |
-| 25 Dec | 15 tough conversations, live check | I wrote the 15 cases and asked for tests first, so the 8/15 score is honest |
+| 25 Dec | 15 tough conversations, live check | I used 15 cases suggested by Claude in a separate chat, and asked for tests first, so the 8/15 score is honest |
 | 25 Dec | Console, customer chat, outreach, reminders | Old chats count as eval, no reminders in eval chats, "Check again" with the same key |
 | 25-26 Dec | Message limits, safety audit, privacy, docs | Never send a typed name or address to the AI, refuse landmarks that sound like promises |
 | 26 Dec | Connected the product to Groq, tested it on 25 messages: off | Fix the expected answers first, and leave the AI off if it does more harm than good |
 | 26 Dec | Fixed the misread messages, tested the AI on 25 new ones: on | At most 2 wrong and more correct than the rules, or it stays off. No tuning after the results |
+
+I also used Claude in a separate chat to plan the work, review plans and suggest corrections. I chose what to use and ran the checks.
 
 Mistakes the AI made are in the [build log](docs/build-log.md), marked "Bug (mine)".
