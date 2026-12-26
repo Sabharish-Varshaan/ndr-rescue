@@ -50,9 +50,94 @@ adhu ama aana anupunga appa amma apparam enna ennala enaku enakku epdi epo eppo 
 ippo konjam mudiyadhu mudiyuma naan naalaiku neenga nga panam parcel sari sollunga theriyala theriyadhu thambi veliya venum
 vendam varum vaanga velai
 """
+# Added for the second AI test, by topic: time, family, verbs, price, travel. Chosen before the test messages were written.
+_MORE_ENGLISH = """
+weekend weekday hour minute minutes moment while month months year years ago afterwards shortly currently recently usually sometimes
+till whenever anytime tonight noon midnight week weeks
+mom mum mummy dad papa parents uncle aunt aunty cousin friend friends roommate colleague kids children baby relative relatives
+grandmother grandfather somebody everyone maid watchman guard security receptionist
+accepting accidentally added agree agreed allow answered arrive arrived arranged ate avoid became began believe borrow bought bring
+broke brought buying cancelled canceling cancelling care changed charge checked choose chose closed collected consider convinced
+decide decided decision deciding discuss dropped expect expected figure finish finished followed gave gives giving grabbed handed
+handle happens happy hate hear heard hold holding hurry kept leaves left likes liked live look looked looking lying makes making mind missed
+move moved needs opened paying picked picking plan planned planning prefer promise promised pulled put putting regret reject rejected
+remember return returned returning rid run saw scan seen selling settle shift shifted show signed sleeping sort spend spent stay
+staying started stopped struggling suggest swipe takes taking thinking thought told took transfer turned understood used using wants
+wasted wish wondering worry write wrote
+afford amount bargain budget cheaper costly costs costing discounted extra fees half high higher low lower offer offers overpriced
+rate reduce reduced rupees rs salary total worth wallet coins digital electronically
+abroad arriving back country flight hometown journey leave out reached returns ticket train trip vacation village holiday
+anything both each few full guy guys idea instead lot maybe mood much nice none option other others own perhaps possibly
+purpose quite rather same side situation stuff such sudden suddenly thing things though through unfortunately useful useless
+whole within yourself myself himself herself itself themselves already actually probably definitely honestly simply
+could've couldn't shouldn't should've wouldn't weren't hasn't hadn't didnt dont cant wont ive im its lets let's that'll there's what's who's
+he's she's they're we're you're we'll they'll you'll he'll she'll we've they've you've i'd we'd they'd
+does doing did being were wear size fit fits colour color duplicate copy another different similar
+"""
+_MORE_ROMAN_HINDI = """
+hafta mahine saal ghanta minute minat thodi thoda der turant jaldi baadme pehle pahle kabhi kab hamesha roz aajkal filhal raat savere
+mummy papa maa pitaji mama mami chacha chachi bhabhi behen bahen bhaiya didi beti bete bacche bachche parivar gharwale gharwalon
+padosi padosan patni dost doston rishtedar saas sasur
+aaunga aaungi aaenge aaogey aata aati aate aake aakar jaata jaati jaate jaana jaunga jaungi jayenge jaake jaakar gaya gayi gaye
+lautna lautke lautkar lautunga lautungi laut lunga lungi lenge leke lekar leta leti lete liye li lena loon lo dunga dungi denge deke
+dekar dena deni di diye do doon dijiye karunga karungi karenge karna karni karne karo karte kiya kiye kar karke karwana
+rakhna rakha rakhi rakhenge raha rahi rahe rehna rehta hua hue hui hona hota hoti hote hoon hun hu hain the tha thi
+chahta chahti chahte chahiye chahie sochna sochta sochke sochkar puchna puchke puchkar pucha bataunga bataungi batata batati batao
+samjha samjhao milta milte mili mile mangwana mangwayi mangaya mangayi kharida kharidna kharid becha bechna lagega lagegi laga lagi
+badal badalna badla chhod chhodo chodo chhodna rehne pahunch pahunche pahuncha pahunchunga nikal nikla sakta sakti sakte paunga paungi
+paya payi pata maloom yaad bhul bhula galti
+daam keemat kimat mehnga mehenga mehnge mehngi sasta saste sasti zyada jyada kam thode rupaye rupay rupya paisa paise nakad nagad
+bhugtan kharcha rakam aadha adha tankhwah udhaar chillar jeb
+safar yatra gaon shahar sheher videsh train chutti chhutti chhuttiyon ghumne tour
+aisa aisi waisa waise vaise kaisi kahin kahi idhar udhar yahin wahin andar neeche upar wajah matlab zarurat zaroorat jarurat
+pasand accha achchha acchi bura bekar theek thik sahi galat bilkul sach jhooth zaroor shayad magar par lekin toh to bhi hi na nahi nahin nai
+koi kaun kisne kisko kiska jo jise uska uski uske iski iske inka unka unke humne tumne aapne usne maine mujhe tujhe hume humko aapko
+mera meri mere tera hamari apna apni apne khud saath dono doosra dusra dusre dusri aur bas
+"""
+_MORE_HINDI = """
+हफ्ता हफ्ते महीना महीने साल घंटा घंटे मिनट देर तुरंत कभी हमेशा रोज आजकल फिलहाल रात सुबह दोपहर जल्द
+मम्मी पापा माँ पिताजी मामा मामी चाचा चाची भाभी बहन भैया दीदी बेटी बेटे बच्चे परिवार घरवाले घरवालों पड़ोसी पड़ोसन बीवी दोस्त दोस्तों रिश्तेदार
+सास ससुर
+आऊंगी आऊँगा आऊँगी आएंगे आता आती आते आकर आए आई जाऊंगा जाऊंगी जाएंगे जाता जाती जाते जाकर जाए जाओ गए लौट लौटना लौटकर लौटूंगा लौटूंगी लौटा
+लूंगा लूंगी लेंगे लेकर लेता लेती लेते लिया लिए ली लो दूंगा दूंगी देंगे देकर देता देती दी दीजिए दिए दें करूंगा करूंगी करता करती करते करने करनी किया किए की
+कीजिए करवाना रखना रखा रख रखो रखेंगे रहना रहता रहती होना होता होती होते हुई हुए सोचना सोचता सोचती सोचकर पूछना पूछकर पूछा बताना बताऊंगा बताऊंगी बताता
+बताती बताओ बताया समझा समझी मिलता मिली मिले मंगवाना मंगवाया मंगाया मंगवाई खरीदा खरीदना खरीद बेचना लगेगा लगा लगी लगती बदल बदलना बदला बदली छोड़ छोड़ो छोड़ना
+रहने पहुंच पहुंचा पहुंचूंगा निकल निकला सकता सकती सकते पाऊंगा पाऊंगी पाया पता मालूम याद भूल गलती चाहती चाहता
+दाम कीमत महंगा महंगी महंगे सस्ता सस्ती ज्यादा रुपये रुपए रुपया नकद भुगतान पेमेंट खर्च रकम आधा कार्ड कैश उधार जेब छूट
+सफर यात्रा गांव शहर विदेश ट्रेन घूमने टूर
+ऐसा ऐसी वैसे कैसी कहां कहीं इधर उधर यहीं वहीं अंदर नीचे ऊपर वजह मतलब जरूरत पसंद अच्छी अच्छे बुरा बेकार गलत बिल्कुल सच जरूर मगर
+किसने किसको जिसे उसका उसकी उसके उसने इसका इसकी इसके उनका उनके उन्होंने हमने तुमने आपने मैने मुझको हमको तेरा हमारी हमारे आपकी आपके अपना अपनी अपने खुद साथ बिना दोनों
+दूसरा दूसरी दूसरे और भी
+"""
+_MORE_TAMIL = """
+வாரம் மாதம் வருடம் நிமிடம் உடனே உடனடியாக எப்போதும் தினமும் இரவு மதியம் சாயங்காலம் நாட்கள் முன்பு முன்னாடி கழித்து வரைக்கும் வரை சீக்கிரம் தாமதம் இனி இனிமேல் நேற்று
+அக்கா அண்ணன் தங்கை மகன் மகள் மாமா மாமி அத்தை சித்தி சித்தப்பா பெரியப்பா பெரியம்மா தாத்தா பாட்டி குடும்பம் குழந்தை குழந்தைகள் நண்பர் நண்பன் உறவினர் பக்கத்து வீட்டுக்காரர்
+வந்தார் வந்தேன் வந்தது வருவேன் வருவார் வருகிறேன் வருவோம் வரவில்லை வரமுடியாது போனேன் போகிறேன் போயிட்டேன் போயிருக்கேன் போய் போக போனார் திரும்பி திரும்ப திரும்பியதும்
+வாங்கினேன் வாங்கினார் வாங்கிட்டார் வாங்கி வாங்கிட்டாங்க வாங்கியாச்சு வாங்கிக்கிட்டாங்க வாங்கணும் எடுத்து எடுத்துட்டார் எடுத்துக்கொண்டார் கொடுங்கள் கொடுங்க கொடுத்தேன் கொடுத்தார் கொடுத்தாச்சு கொடுக்க கொடுப்பீர்களா
+கட்ட கட்டலாமா கட்டுகிறேன் கட்டணும் கட்டிடலாமா செலுத்த செலுத்தலாமா செலுத்துகிறேன் செய்ய செய்யலாமா செய்யுங்கள் செய்யுங்க செய்கிறேன் செய்து பண்ண பண்ணலாமா பண்ணுங்க பண்றேன்
+சொல்கிறேன் சொல்றேன் சொல்ல சொன்னார் சொன்னேன் கேட்டு கேட்க கேட்டேன் கேட்கணும் யோசித்து யோசிக்கிறேன் யோசிக்கணும் நினைக்கிறேன் நினைத்தேன் முடிவு முடிவெடுக்க பார்த்து பார்க்கலாம் பார்க்கிறேன் பார்ப்போம்
+மாறிவிட்டது மாறிடுச்சு மாற்றி மாற்ற மனசு மனம் விரும்பவில்லை விருப்பம் விருப்பமில்லை பிடிக்கவில்லை பிடிக்கல தேவை தேவைப்படாது தேவையில்லை இருக்கிறேன் இருக்கேன் இருக்கு இருக்கிறது இருப்பேன் இருக்கும் இருந்து இருந்தால் இருந்தது
+முடியும் முடியல முடிந்தால் தெரியும் தெரியல வேண்டியதில்லை வேணாம் வேணும் ஆகும் ஆகாது ஆச்சு ஆயிடுச்சு விட்டது வைத்தார் வைத்திருக்கிறார் வெச்சுக்கோங்க வைங்க
+விலை அதிகம் குறைவு குறைக்க குறைத்து குறைக்கலாமா ரூபாய் காசு பணமா பணத்தை கார்டு கார்டில் கார்ட் சம்பளம் செலவு கம்மி ரொம்ப மலிவாக பாதி கையில் ரொக்கம்
+பயணம் ஊர் ஊருக்கு கிராமம் விடுமுறை லீவு ரயில் வெளிநாடு
+அங்கே இங்க அங்க எங்க ஏற்கனவே இதற்கு அதற்கு இதுக்கு அதுக்கு என்னுடைய எனது என்னிடம் எங்களுக்கு உங்களுக்கு அவரிடம் அவர்கள் அவங்க யாரோ யாரும் யாராவது வேறு வேற மற்ற நல்ல நல்லா சரியா தவறு ஆனா அல்லது கூட மாதிரி காரணம் பொருள்
+"""
+_MORE_ROMAN_TAMIL = """
+vaaram maasam nimisham udane eppavum iravu saayangalam aprom apuram munnadi seekiram netru naethu inimel ini
+magal mama mami athai chithi thatha paati kudumbam kuzhandhai nanbar pakkathu veetukarar
+vandhaar vandhen varuven varuvaar varen varala varalai ponen poren poyiten poitu poi thirumbi thirumba vandhadhum
+vaanginen vaanginaar vaangitaar vaangitanga vaangiten vaangi eduthu eduthutaar kudunga kuduthen kuduthaar kudukka
+katta kattalama katren kattanum pannalama pannunga panren panna seyya sollren solren solla sonnaar sonnen kettu ketkanum
+yosikanum yosikiren yosichu nenaikiren mudivu paathu paakalam paakren maaridichu manasu pidikala pidikkala thevai thevaipadadhu irukken iruken
+irukku irundhu irundha mudiyum mudiyala theriyum venam aagum aachu aayiduchu vechuko
+vilai adhigam jaasthi kammi korachu koraikka rubai kaasu selavu romba paadhi kaiyila card
+payanam oor oorla oorukku leave
+anga engayum yerkanave idhuku adhuku ennoda ennidam engaluku ungaluku avanga yaaro yaarum nalla thappu aana kooda maadhiri kaaranam porul
+"""
 # In the shared language lists, but they are names or parts of an address.
 _NOT_SAFE = {"jeeta", "house", "near", "gali", "makan"}
 
 SAFE_WORDS = frozenset(
-    normalize(" ".join((_ENGLISH, _ROMAN_HINDI, _HINDI, _TAMIL, _ROMAN_TAMIL))).split()
+    normalize(" ".join((_ENGLISH, _ROMAN_HINDI, _HINDI, _TAMIL, _ROMAN_TAMIL,
+                        _MORE_ENGLISH, _MORE_ROMAN_HINDI, _MORE_HINDI, _MORE_TAMIL, _MORE_ROMAN_TAMIL))).split()
 ) | {normalize(word) for word in ENGLISH_WORDS | HINGLISH_WORDS} - _NOT_SAFE

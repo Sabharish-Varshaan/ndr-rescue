@@ -125,7 +125,7 @@ class ChatAgent:
                 source = await self._ask_ai(turn, text, meaning)
             turn.log("DECISION", f"intent={meaning.intent} source={source} state={conversation.state}")
 
-            if meaning.intent == "opt_out" and source == "rules":  # an AI guess is asked first, in _answer
+            if meaning.intent == "opt_out":  # only our rules can say this, the AI has no such label
                 await self._opt_out(turn)
             elif not conversation.human_takeover:  # a person is chatting: we only watch for STOP
                 await self._answer(turn, text, meaning, guessed=source == "ai")
@@ -187,9 +187,6 @@ class ChatAgent:
         conversation, draft = turn.conversation, turn.draft
         intent = meaning.intent
 
-        if intent == "opt_out":  # only an AI guess gets here: ask before we go silent
-            self._confirm(turn, "opt_out", {})
-            return
         if conversation.state == "closed" and intent not in REQUESTS:
             return  # closed after abuse: stay quiet until there is a real request (or STOP)
         # An AI guess is never a yes, even when it names the change we are asking about.
@@ -319,7 +316,7 @@ class ChatAgent:
             self._ask_again(turn)
             return
         turn.conversation.state = "open"
-        if turn.draft.action in ("rto", "prepaid", "opt_out"):
+        if turn.draft.action in ("rto", "prepaid"):
             turn.set_draft(None, {})
         turn.say("ask_change")
 
@@ -445,9 +442,6 @@ class ChatAgent:
     async def _save(self, turn):
         """The customer said yes: write to the TMS, and say "done" only if it worked."""
         action, details = turn.draft.action, dict(turn.draft.details)
-        if action == "opt_out":
-            await self._opt_out(turn)
-            return
         if action == "reattempt" and check_slot(date.fromisoformat(details["date"]), details["slot"], turn.now):
             self._check_slot_and_confirm(turn, details)  # the day passed while we waited for the yes
             return

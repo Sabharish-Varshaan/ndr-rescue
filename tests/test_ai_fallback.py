@@ -46,7 +46,7 @@ async def test_error_counts_as_unsure():
 
 
 def test_ai_can_never_say_yes():
-    assert "yes" not in AI_INTENTS
+    assert set(AI_INTENTS) == {"slot", "prepaid", "rto", "discount", "received", "wait", "unsure"}
 
 
 async def test_ai_is_asked_only_when_rules_are_unsure(session_factory):
@@ -132,7 +132,7 @@ def test_only_listed_words_can_get_through():
 
 
 def test_words_that_are_names_or_places_are_not_listed():
-    for word in ("jeeta", "asha", "rose", "garden", "road", "nagar", "house", "gali", "temple", "मंदिर", "நகர்"):
+    for word in ("jeeta", "asha", "jyoti", "kiran", "mani", "மணி", "magan", "bina", "anna", "bank", "rose", "garden", "road", "nagar", "house", "gali", "temple", "मंदिर", "நகர்"):
         assert word not in SAFE_WORDS
 
 
@@ -214,22 +214,20 @@ async def test_a_guess_at_the_confirm_step_writes_nothing(session_factory, reque
     assert len(chat.writes()) == 1
 
 
-async def test_a_guessed_opt_out_is_asked_first(session_factory):
-    chat = await start(session_factory, ai=make_ai('{"intent": "opt_out"}'))
-    assert "Do you want us to stop" in await chat.say("blorp blorp")
-    assert "Do you want us to stop" in await chat.say("blorp blorp")  # guessing twice is not a yes
-    assert chat.writes() == [] and chat.row(Conversation).state == "confirming"
-    assert "not get any more messages" in await chat.say("yes")
-    assert [name for name, _ in chat.writes()] == ["opt-out"]
-    assert await chat.say("hello?") == ""
+@pytest.mark.parametrize("label", ["opt_out", "abuse", "yes", "no", "address", "who"])
+async def test_a_label_the_ai_may_not_use_is_ignored(session_factory, label):
+    chat = await start(session_factory, ai=make_ai(f'{{"intent": "{label}"}}'))
+    await chat.say("tomorrow evening")
+    await chat.say("blorp")
+    assert chat.writes() == [] and chat.row(Conversation).state == "confirming"  # no yes, no STOP, not closed
 
 
-async def test_no_to_a_guessed_opt_out_keeps_the_chat_open(session_factory):
-    chat = await start(session_factory, ai=make_ai('{"intent": "opt_out"}'))
-    await chat.say("blorp blorp", "no", "yes")
-    assert chat.writes() == []
-    await chat.say("tomorrow evening", "yes")
-    assert [name for name, _ in chat.writes()] == ["reattempt"]
+async def test_received_and_wait_guesses_write_nothing(session_factory):
+    chat = await start(session_factory, ai=make_ai('{"intent": "wait"}'))
+    assert "take your time" in await chat.say("blorp") and chat.row(Conversation).state == "open"
+    other = await start(session_factory, awb="AWB2", ai=make_ai('{"intent": "received"}'))
+    await other.say("blorp")
+    assert other.row(ChatDraft).needs_desk and other.writes() == [] and chat.writes() == []
 
 
 async def test_a_real_stop_still_works_at_once(session_factory):
