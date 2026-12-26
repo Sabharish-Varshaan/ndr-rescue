@@ -160,3 +160,7 @@
 - **Word list:** 862 to 2,042 words. Words that are also names or address parts were taken out by hand (Mani, Magan, Nana, Bina, Vera, bank). No overlap with the 2,000 events.
 - **Test messages:** my first draft was thrown away before any AI call, because some lines were translations of each other or close to the old 25.
 - **Second test:** answers and the on/off rule committed first (`82d33d1`). 12 correct, 0 wrong, 13 asked again, 0.43 s on average. It passed, so the AI is on. One run, no tuning after it.
+
+## 2026-12-26: the message price is confirmed
+- **Checked:** Meta's own rate card for India says ₹0.115 for utility and for service messages. `docs/cost.md` used that number already, so no result changed.
+- **Mistake (mine):** `docs/cost.md` said that WATI gives ₹0.145. WATI's page says ₹0.1150. Only AiSensy gives ₹0.145, as its own price. **Fix:** corrected.

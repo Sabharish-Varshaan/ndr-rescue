@@ -149,7 +149,7 @@ Run round 2 again with `scripts/run_ai_eval.py`. `scripts/check_safe_words.py` c
 - **Railway's own request logs** may show the secret chat links. We hide them only in our own log.
 - **Message hours** (when we may write to customers) are not limited. To agree with the client.
 
-## AI usage log (draft, please check)
+## AI usage log
 **AI in the product:** Groq, switched on after its second test. It only names an intent when our rules are unsure. It cannot write to
 the TMS, say yes for a customer, or write a reply. The live app has the key.
 
