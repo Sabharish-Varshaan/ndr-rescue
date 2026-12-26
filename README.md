@@ -20,11 +20,14 @@ More: [ARCHITECTURE.md](ARCHITECTURE.md) · [Discovery note](docs/discovery.md) 
 
 Limits: 20 demo chats an hour for everyone together, 40 customer messages per demo chat, and 60 per visitor per hour. STOP always works.
 
-### Test login for the console
-| | |
+## Test login
+Console: https://ndr-rescue-production-b9ecd6df.up.railway.app/console
+
+| Username | Password |
 |---|---|
-| Username | **TODO: the value of `CONSOLE_USER` on Railway** |
-| Password | **TODO** |
+| `demo` | `demo@123` |
+
+This public login is for judging only. All customers and parcels are sandbox data.
 
 ## Setup
 Needs Python 3.14 (see `.python-version`).
